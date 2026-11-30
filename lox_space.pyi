@@ -4224,6 +4224,10 @@ class Time:
         """Parse a Time from an ISO 8601 string."""
         ...
     @classmethod
+    def now(cls, scale: Scale | TimeScale, provider: EOPProvider | None = None) -> Self:
+        """Return the current instant from the system clock in the given scale."""
+        ...
+    @classmethod
     def from_seconds(
         cls, scale: Scale | TimeScale, seconds: int, subsecond: float
     ) -> Self:
@@ -4479,6 +4483,10 @@ class UTC:
     @classmethod
     def from_iso(cls, iso: str) -> Self:
         """Parse from an ISO 8601 string."""
+        ...
+    @classmethod
+    def now(cls) -> Self:
+        """Return the current UTC instant from the system clock."""
         ...
     def __eq__(self, other: object, /) -> bool: ...
     def isclose(

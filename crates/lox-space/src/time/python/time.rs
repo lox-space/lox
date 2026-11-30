@@ -18,6 +18,7 @@ use crate::time::julian_dates::{Epoch, JulianDate};
 use crate::time::python::deltas::{PyInvalidFloatSeconds, PyTimeDelta};
 use crate::time::time_of_day::{CivilTime, TimeOfDay};
 use crate::time::time_scales::Tai;
+use crate::time::utc::Utc;
 use crate::time::utc::transformations::ToUtc;
 use crate::time::{Time, TimeError, TimeScaleMismatch};
 use crate::time::{TimeDelta, TimeDeltaUnit};
@@ -255,6 +256,27 @@ impl PyTime {
             scale.map_or(Ok(PyTimeScale::default()), |scale| scale.try_into())?;
         let time = Time::from_iso(scale.0, iso).map_err(PyTimeError)?;
         Ok(PyTime(time))
+    }
+
+    /// Return the current instant from the system clock in the given time scale.
+    ///
+    /// Args:
+    ///     scale: Time scale for the resulting Time object.
+    ///     provider: EOP provider for UT1.
+    ///
+    /// Returns:
+    ///     A new Time object.
+    ///
+    /// Examples:
+    ///     >>> t = Time.now("TAI")
+    #[classmethod]
+    #[pyo3(signature = (scale, provider=None))]
+    pub fn now(
+        _cls: &Bound<'_, PyType>,
+        scale: &Bound<'_, PyAny>,
+        provider: Option<&Bound<'_, PyEopProvider>>,
+    ) -> PyResult<PyTime> {
+        PyUtc(Utc::now()).to_scale(scale, provider)
     }
 
     /// Create a Time from raw seconds and subsecond components.
