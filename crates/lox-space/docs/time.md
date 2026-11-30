@@ -33,6 +33,9 @@ t = lox.Time("TAI", 2024, 6, 15, 12, 30, 45.5)
 # From ISO string
 t = lox.Time.from_iso("2024-06-15T12:30:45.5 TAI")
 
+# Current instant
+t = lox.Time.now("TAI")
+
 # Convert between scales
 t_tt = t.to_scale("TT")
 

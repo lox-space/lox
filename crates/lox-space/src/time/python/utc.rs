@@ -81,6 +81,15 @@ impl PyUtc {
         Ok(PyUtc(iso.parse().map_err(PyUtcError)?))
     }
 
+    /// Return the current UTC instant from the system clock.
+    ///
+    /// Returns:
+    ///     A new UTC object.
+    #[classmethod]
+    pub fn now(_cls: &Bound<'_, PyType>) -> PyUtc {
+        PyUtc(Utc::now())
+    }
+
     /// Returns the human-readable string representation of the `UTC`.
     pub fn __str__(&self) -> String {
         self.0.to_string()

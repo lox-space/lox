@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
+import datetime
+
 import pytest
 
 import lox_space as lox
@@ -267,3 +269,30 @@ def test_time_comparison_different_scale_raises():
         _ = t_tai < t_tt
     with pytest.raises(ValueError, match="different time scales"):
         _ = t_tt > t_tai
+
+
+def _utc(dt):
+    return lox.UTC(
+        dt.year,
+        dt.month,
+        dt.day,
+        dt.hour,
+        dt.minute,
+        dt.second + dt.microsecond / 1e6,
+    )
+
+
+def test_utc_now():
+    before = _utc(datetime.datetime.now(datetime.UTC)).to_scale("TAI")
+    now = lox.UTC.now().to_scale("TAI")
+    after = _utc(datetime.datetime.now(datetime.UTC)).to_scale("TAI")
+    assert before - 1 * lox.seconds <= now <= after + 1 * lox.seconds
+
+
+@pytest.mark.parametrize("scale", ["TAI", "TT", "TDB", "TCB", "TCG"])
+def test_time_now(scale):
+    before = lox.UTC.now().to_scale(scale)
+    now = lox.Time.now(scale)
+    after = lox.UTC.now().to_scale(scale)
+    assert now.scale() == lox.TimeScale(scale)
+    assert before <= now <= after
