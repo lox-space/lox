@@ -158,6 +158,7 @@ python = [
 time = ["io", "dep:lox-time"]
 hifitime = ["time", "lox-time/hifitime"]
 jiff = ["time", "lox-time/jiff"]
+js = ["time", "lox-time/js"]
 time-rs = ["time", "lox-time/time-rs"]
 serde = [
   "lox-analysis?/serde",

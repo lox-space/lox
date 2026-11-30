@@ -6,6 +6,8 @@
 //!
 //! `SystemTime` counts Unix time, which ignores leap seconds. A leap second therefore has no
 //! `SystemTime` of its own: 23:59:60 converts to the same instant as 00:00:00 of the next day.
+//!
+//! On `wasm32-unknown-unknown`, [`Utc::now`] and [`Time::now`] require the `js` feature.
 
 use std::time::{Duration, SystemTime};
 
@@ -27,22 +29,26 @@ pub struct FromSystemTimeError(pub SystemTime);
 #[error("{0} cannot be represented as a `SystemTime`")]
 pub struct ToSystemTimeError(pub Utc);
 
+/// Converts a signed offset from the Unix epoch, `Ok` after it and `Err` before it.
+fn utc_from_unix_offset(offset: Result<Duration, Duration>) -> Option<Utc> {
+    match offset {
+        Ok(after) => i64::try_from(after.as_secs())
+            .ok()
+            .and_then(|seconds| Utc::from_unix_timestamp(seconds, after.subsec_nanos() as i64)),
+        Err(before) => i64::try_from(before.as_secs()).ok().and_then(|seconds| {
+            Utc::from_unix_timestamp(-seconds, -(before.subsec_nanos() as i64))
+        }),
+    }
+}
+
 impl TryFrom<SystemTime> for Utc {
     type Error = FromSystemTimeError;
 
     fn try_from(time: SystemTime) -> Result<Self, Self::Error> {
-        let utc = match time.duration_since(SystemTime::UNIX_EPOCH) {
-            Ok(after) => i64::try_from(after.as_secs())
-                .ok()
-                .and_then(|seconds| Utc::from_unix_timestamp(seconds, after.subsec_nanos() as i64)),
-            Err(err) => {
-                let before = err.duration();
-                i64::try_from(before.as_secs()).ok().and_then(|seconds| {
-                    Utc::from_unix_timestamp(-seconds, -(before.subsec_nanos() as i64))
-                })
-            }
-        };
-        utc.ok_or(FromSystemTimeError(time))
+        let offset = time
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_err(|err| err.duration());
+        utc_from_unix_offset(offset).ok_or(FromSystemTimeError(time))
     }
 }
 
@@ -94,6 +100,28 @@ impl TryFrom<SystemTime> for Time {
     }
 }
 
+/// Returns the signed offset of the system clock from the Unix epoch.
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+fn unix_now() -> Result<Duration, Duration> {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_err(|err| err.duration())
+}
+
+/// Returns the signed offset of the JavaScript host's clock from the Unix epoch.
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "js"))]
+fn unix_now() -> Result<Duration, Duration> {
+    use web_time::{SystemTime, UNIX_EPOCH};
+
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|err| err.duration())
+}
+
+#[cfg(any(
+    not(all(target_family = "wasm", target_os = "unknown")),
+    feature = "js"
+))]
 impl Utc {
     /// Returns the current instant according to the system clock.
     ///
@@ -101,10 +129,14 @@ impl Utc {
     ///
     /// Panics if the system clock is set outside the range of [`Utc`].
     pub fn now() -> Self {
-        Utc::try_from(SystemTime::now()).expect("the system clock should be within range")
+        utc_from_unix_offset(unix_now()).expect("the system clock should be within range")
     }
 }
 
+#[cfg(any(
+    not(all(target_family = "wasm", target_os = "unknown")),
+    feature = "js"
+))]
 impl<T: ContinuousTimeScale + Copy> Time<T> {
     /// Returns the current instant according to the system clock in the given time scale.
     ///
