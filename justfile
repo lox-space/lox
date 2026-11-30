@@ -63,6 +63,12 @@ doctest *FLAGS:
 
 test: rstest doctest pytest
 
+# Lint and test lox-time on wasm32-unknown-unknown (requires wasm-pack and Node)
+test-wasm:
+    cargo clippy -p lox-time --target wasm32-unknown-unknown -- -D warnings
+    cargo clippy -p lox-time --target wasm32-unknown-unknown --features js --all-targets -- -D warnings
+    wasm-pack test --node crates/lox-time --features js --test wasm_now
+
 # Run Rust benchmarks
 bench *FLAGS:
     cargo bench -p lox-space {{FLAGS}}

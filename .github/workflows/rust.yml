@@ -121,6 +121,24 @@ jobs:
       - name: Bare-metal lint
         run: just lint-clippy-embedded
 
+  wasm:
+    name: WebAssembly (wasm32-unknown-unknown)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just,wasm-pack
+      - name: Lint and test on wasm
+        run: just test-wasm
+
   reuse:
     name: REUSE Compliance
     runs-on: ubuntu-latest
