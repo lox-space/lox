@@ -1794,10 +1794,10 @@ impl PyNumericalPropagator {
             propagator = propagator.with_atol(atol);
         }
         if let Some(h_max) = h_max {
-            propagator = propagator.with_h_max(h_max.0.as_seconds_f64());
+            propagator = propagator.with_h_max(h_max.0);
         }
         if let Some(h_min) = h_min {
-            propagator = propagator.with_h_min(h_min.0.as_seconds_f64());
+            propagator = propagator.with_h_min(h_min.0);
         }
         if let Some(max_steps) = max_steps {
             propagator = propagator.with_max_steps(max_steps);
