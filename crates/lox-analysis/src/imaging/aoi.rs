@@ -8,6 +8,7 @@ use std::fmt;
 
 use geo::prelude::Contains;
 use geo::{Closest, HaversineClosestPoint};
+use lox_core::units::Distance;
 
 #[cfg(feature = "geojson")]
 use geojson::GeoJson;
@@ -63,19 +64,15 @@ fn densify_ring_linear(ring: &geo::LineString<f64>, max_deg: f64) -> geo::LineSt
 }
 
 /// Haversine great-circle distance between two lon/lat points (degrees) on a
-/// sphere of the given radius (meters).
-fn haversine_distance(a: geo::Point<f64>, b: geo::Point<f64>, radius_m: f64) -> f64 {
+/// sphere of the given radius.
+fn haversine_distance(a: geo::Point<f64>, b: geo::Point<f64>, radius: Distance) -> Distance {
     let (lon1, lat1) = (a.x().to_radians(), a.y().to_radians());
     let (lon2, lat2) = (b.x().to_radians(), b.y().to_radians());
     let dlat = lat2 - lat1;
     let dlon = lon2 - lon1;
     let h = (dlat / 2.0).sin().powi(2) + lat1.cos() * lat2.cos() * (dlon / 2.0).sin().powi(2);
-    2.0 * radius_m * h.sqrt().asin()
+    2.0 * h.sqrt().asin() * radius
 }
-
-// ---------------------------------------------------------------------------
-// AoiId
-// ---------------------------------------------------------------------------
 
 /// Unique identifier for an area of interest.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -98,10 +95,6 @@ impl fmt::Display for AoiId {
         write!(f, "{}", self.0)
     }
 }
-
-// ---------------------------------------------------------------------------
-// Aoi — Area of Interest
-// ---------------------------------------------------------------------------
 
 /// An area of interest defined as a geographic polygon.
 ///
@@ -155,30 +148,22 @@ impl Aoi {
         Ok(Self::new(polygon))
     }
 
-    /// Returns the great-circle distance in meters from a point to the AOI polygon.
+    /// Returns the great-circle distance from a point to the AOI polygon.
     ///
-    /// Uses the haversine formula with the given `mean_radius_m` so that the
-    /// computation is valid for any spherical body, not just Earth.
-    /// Returns 0.0 if the point is inside the polygon. For a degenerate polygon
-    /// (NaN coords or zero-length edges) returns [`f64::INFINITY`] so that
+    /// Uses the given `mean_radius` so that the computation is valid for any
+    /// spherical body, not just Earth.
+    /// Returns zero if the point is inside the polygon. For a degenerate polygon
+    /// (NaN coords or zero-length edges) returns an infinite distance so that
     /// callers in the access-analysis pipeline get a "never accessible" metric
     /// rather than a panic — preserving the infallible `AccessPayload` contract.
-    pub fn distance_to(&self, point: &geo::Point<f64>, mean_radius_m: f64) -> f64 {
-        if self.polygon.contains(point) {
-            0.0
-        } else {
-            match self.polygon.haversine_closest_point(point) {
-                Closest::Intersection(_) => 0.0,
-                Closest::SinglePoint(closest) => haversine_distance(*point, closest, mean_radius_m),
-                Closest::Indeterminate => f64::INFINITY,
-            }
-        }
+    pub fn distance_to(&self, point: &geo::Point<f64>, mean_radius: Distance) -> Distance {
+        self.nearest_point_and_distance(point, mean_radius).1
     }
 
     /// Returns the great-circle-nearest point of the polygon to `point`.
     /// If `point` lies inside the polygon, returns `point` itself. For a
     /// degenerate polygon returns `point` itself as a benign sentinel (paired
-    /// with the [`f64::INFINITY`] distance from [`Aoi::nearest_point_and_distance`]).
+    /// with the infinite distance from [`Aoi::nearest_point_and_distance`]).
     /// The returned point is in lon/lat degrees, matching the polygon's
     /// coordinate convention.
     pub fn nearest_point(&self, point: &geo::Point<f64>) -> geo::Point<f64> {
@@ -191,24 +176,24 @@ impl Aoi {
         }
     }
 
-    /// Returns both the nearest polygon point and its great-circle distance in
-    /// metres from `point`. If `point` lies inside the polygon, returns
-    /// `(*point, 0.0)`. For a degenerate polygon returns `(*point, f64::INFINITY)`
+    /// Returns both the nearest polygon point and its great-circle distance
+    /// from `point`. If `point` lies inside the polygon, returns
+    /// `(*point, Distance::ZERO)`. For a degenerate polygon returns an infinite distance
     /// so the access-analysis pipeline degrades to "never accessible" rather
     /// than panicking. Folds the work of [`Aoi::nearest_point`] and
     /// [`Aoi::distance_to`] into a single polygon traversal.
     pub fn nearest_point_and_distance(
         &self,
         point: &geo::Point<f64>,
-        mean_radius_m: f64,
-    ) -> (geo::Point<f64>, f64) {
+        mean_radius: Distance,
+    ) -> (geo::Point<f64>, Distance) {
         if self.polygon.contains(point) {
-            return (*point, 0.0);
+            return (*point, Distance::ZERO);
         }
         match self.polygon.haversine_closest_point(point) {
-            Closest::Intersection(p) => (p, 0.0),
-            Closest::SinglePoint(p) => (p, haversine_distance(*point, p, mean_radius_m)),
-            Closest::Indeterminate => (*point, f64::INFINITY),
+            Closest::Intersection(p) => (p, Distance::ZERO),
+            Closest::SinglePoint(p) => (p, haversine_distance(*point, p, mean_radius)),
+            Closest::Indeterminate => (*point, Distance::meters(f64::INFINITY)),
         }
     }
 
@@ -224,8 +209,8 @@ mod tests {
     use geo::{Distance as GeoDistance, Geodesic, LineString, Polygon, point};
     use lox_bodies::{Earth, MeanRadius};
 
-    fn earth_mean_radius_m() -> f64 {
-        Earth.mean_radius().to_meters()
+    fn earth_mean_radius() -> Distance {
+        Earth.mean_radius()
     }
 
     #[test]
@@ -249,7 +234,10 @@ mod tests {
         );
         let aoi = Aoi::new(polygon);
         let inside = point!(x: 10.5, y: 45.5);
-        assert_eq!(aoi.distance_to(&inside, earth_mean_radius_m()), 0.0);
+        assert_eq!(
+            aoi.distance_to(&inside, earth_mean_radius()),
+            Distance::ZERO
+        );
     }
 
     // Regression test for issue #401: large AOI at high latitudes produced false
@@ -276,13 +264,12 @@ mod tests {
         // ~61.7°N, so (5°,62°) sits almost on the arc, yielding a near-zero
         // computed distance before the fix.
         let near_arc_peak = point!(x: 5.0, y: 62.0);
-        let d = aoi.distance_to(&near_arc_peak, earth_mean_radius_m());
+        let d = aoi.distance_to(&near_arc_peak, earth_mean_radius());
         // True distance to the 50°N boundary is ~1334 km.
         // Before the fix this returned ~38 km (false positive).
         assert!(
-            d > 1_000_000.0,
-            "expected distance > 1000 km for point 12° north of AOI boundary, got {:.0} m",
-            d
+            d > Distance::kilometers(1000.0),
+            "expected distance > 1000 km for point 12° north of AOI boundary, got {d}"
         );
     }
 
@@ -300,10 +287,9 @@ mod tests {
         );
         let aoi = Aoi::new(polygon);
         let outside = point!(x: 12.0, y: 45.5);
-        let d = aoi.distance_to(&outside, earth_mean_radius_m());
-        assert!(d > 0.0);
+        let d = aoi.distance_to(&outside, earth_mean_radius());
         // ~78 km from edge
-        assert!(d > 70_000.0 && d < 90_000.0);
+        assert!(d > Distance::kilometers(70.0) && d < Distance::kilometers(90.0));
     }
 
     #[test]
@@ -313,7 +299,7 @@ mod tests {
         let b = point!(x: 12.0, y: 45.5); // 1° east
 
         let geodesic = Geodesic.distance(a, b);
-        let haversine = haversine_distance(a, b, earth_mean_radius_m());
+        let haversine = haversine_distance(a, b, earth_mean_radius()).to_meters();
 
         // Haversine on a sphere vs Vincenty on WGS-84 ellipsoid: expect < 0.5% error
         let rel_err = (haversine - geodesic).abs() / geodesic;
@@ -339,14 +325,14 @@ mod tests {
         let aoi = Aoi::new(polygon);
         let outside = point!(x: 12.0, y: 45.5);
 
-        let earth_d = aoi.distance_to(&outside, earth_mean_radius_m());
+        let earth_d = aoi.distance_to(&outside, earth_mean_radius());
         // Mars mean radius ~3389.5 km
-        let mars_d = aoi.distance_to(&outside, 3_389_500.0);
+        let mars_d = aoi.distance_to(&outside, Distance::kilometers(3389.5));
 
         // Same angular separation, smaller body → shorter distance
         assert!(mars_d < earth_d);
         let ratio = earth_d / mars_d;
-        let expected_ratio = earth_mean_radius_m() / 3_389_500.0;
+        let expected_ratio = earth_mean_radius() / Distance::kilometers(3389.5);
         assert!(
             (ratio - expected_ratio).abs() < 0.01,
             "distance should scale linearly with radius"
@@ -360,7 +346,10 @@ mod tests {
             r#"{"type":"Polygon","coordinates":[[[10,45],[11,45],[11,46],[10,46],[10,45]]]}"#;
         let aoi = Aoi::from_geojson(geojson).unwrap();
         let inside = point!(x: 10.5, y: 45.5);
-        assert_eq!(aoi.distance_to(&inside, earth_mean_radius_m()), 0.0);
+        assert_eq!(
+            aoi.distance_to(&inside, earth_mean_radius()),
+            Distance::ZERO
+        );
     }
 
     #[cfg(feature = "geojson")]
@@ -369,7 +358,10 @@ mod tests {
         let geojson = r#"{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[10,45],[11,45],[11,46],[10,46],[10,45]]]},"properties":{}}"#;
         let aoi = Aoi::from_geojson(geojson).unwrap();
         let inside = point!(x: 10.5, y: 45.5);
-        assert_eq!(aoi.distance_to(&inside, earth_mean_radius_m()), 0.0);
+        assert_eq!(
+            aoi.distance_to(&inside, earth_mean_radius()),
+            Distance::ZERO
+        );
     }
 
     #[cfg(feature = "geojson")]

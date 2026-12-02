@@ -14,6 +14,7 @@ use lox_bodies::{CoordinateOrigin, Origin, Sun, TryMeanRadius, TrySpheroid};
 use lox_core::constants::ASTRONOMICAL_UNIT;
 use lox_core::glam::DVec3;
 use lox_core::math::series::InterpolationType;
+use lox_core::units::{Angle, Distance};
 use lox_ephem::Ephemeris;
 use lox_time::Time;
 use lox_time::TimeDelta;
@@ -30,44 +31,27 @@ use lox_frames::ReferenceFrame;
 use lox_orbits::orbits::{Ensemble, Trajectory};
 use lox_orbits::propagators::Propagator;
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 /// Solar constant at 1 AU in W/m².
-pub const SOLAR_CONSTANT: f64 = 1361.0;
-
-// ---------------------------------------------------------------------------
-// Pure geometry functions
-// ---------------------------------------------------------------------------
+pub const SOLAR_CONSTANT_W_PER_M2: f64 = 1361.0;
 
 /// Computes the Sun beta angle — the angle between the orbit plane and the
 /// Sun direction.
 ///
-/// Returns radians in \[-π/2, π/2\].
+/// Returns an angle in \[-π/2, π/2\].
 ///
 /// # Arguments
 /// * `orbit_normal` — unit normal of the orbital plane (`(r × v).normalize()`)
 /// * `sun_direction` — unit vector towards the Sun
-pub fn beta_angle(orbit_normal: DVec3, sun_direction: DVec3) -> f64 {
-    orbit_normal.dot(sun_direction).clamp(-1.0, 1.0).asin()
+pub fn beta_angle(orbit_normal: DVec3, sun_direction: DVec3) -> Angle {
+    Angle::from_asin(orbit_normal.dot(sun_direction).clamp(-1.0, 1.0))
 }
 
-/// Computes the solar flux at the given distance from the Sun.
-///
-/// Returns W/m² using the inverse-square law relative to
-/// [`SOLAR_CONSTANT`] at 1 AU.
-///
-/// # Arguments
-/// * `distance_m` — distance from the Sun in **meters**
-pub fn solar_flux(distance_m: f64) -> f64 {
-    let ratio = ASTRONOMICAL_UNIT.to_meters() / distance_m;
-    SOLAR_CONSTANT * ratio * ratio
+/// Computes the solar flux in W/m² at the given distance from the Sun, relative to
+/// [`SOLAR_CONSTANT_W_PER_M2`] at 1 AU.
+pub fn solar_flux_w_per_m2(distance: Distance) -> f64 {
+    let ratio = ASTRONOMICAL_UNIT / distance;
+    SOLAR_CONSTANT_W_PER_M2 * ratio * ratio
 }
-
-// ---------------------------------------------------------------------------
-// Eclipse DetectFn
-// ---------------------------------------------------------------------------
 
 /// Per-spacecraft power-budget output tuple.
 type SpacecraftPowerData = (AssetId, Vec<TimeInterval>, TimeSeries, TimeSeries);
@@ -107,13 +91,9 @@ where
         let r_sc = self.sc.state_at(time)?.position();
         // line_of_sight returns positive when the two vectors have mutual LOS
         // (spacecraft is sunlit) and negative when occluded (eclipse).
-        Ok(self.sc.origin().line_of_sight(r_sc, r_sun)?)
+        Ok(self.sc.origin().line_of_sight(r_sc, r_sun)?.to_radians())
     }
 }
-
-// ---------------------------------------------------------------------------
-// PowerBudgetResults
-// ---------------------------------------------------------------------------
 
 /// Results of a power-budget analysis.
 ///
@@ -163,10 +143,6 @@ impl PowerBudgetResults {
         self.solar_fluxes.get(id)
     }
 }
-
-// ---------------------------------------------------------------------------
-// PowerBudgetAnalysis
-// ---------------------------------------------------------------------------
 
 /// Filter for restricting which spacecraft are analysed.
 #[derive(Clone)]
@@ -311,8 +287,8 @@ where
             let sun_hat = r_sun.normalize();
 
             offsets.push((time - epoch).as_seconds_f64());
-            beta_values.push(beta_angle(h_hat, sun_hat));
-            flux_values.push(solar_flux(r_sun.length()));
+            beta_values.push(beta_angle(h_hat, sun_hat).to_radians());
+            flux_values.push(solar_flux_w_per_m2(Distance::meters(r_sun.length())));
         }
 
         let beta_series = TimeSeries::try_new(
@@ -330,14 +306,9 @@ where
     }
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 #[cfg(test)]
 mod tests {
     use lox_time::time_scales::TimeScale;
-    use std::f64::consts::{FRAC_PI_2, PI};
     use std::sync::OnceLock;
 
     use lox_approx::assert_approx_eq;
@@ -357,7 +328,7 @@ mod tests {
         // Sun in the orbit plane → beta = 0
         let h = DVec3::Z;
         let sun = DVec3::X;
-        assert_approx_eq!(beta_angle(h, sun), 0.0, atol <= 1e-15);
+        assert_approx_eq!(beta_angle(h, sun), Angle::ZERO, atol <= 1e-15);
     }
 
     #[test]
@@ -365,7 +336,7 @@ mod tests {
         // Sun along orbit normal → beta = π/2
         let h = DVec3::Z;
         let sun = DVec3::Z;
-        assert_approx_eq!(beta_angle(h, sun), FRAC_PI_2, atol <= 1e-15);
+        assert_approx_eq!(beta_angle(h, sun), Angle::FRAC_PI_2, atol <= 1e-15);
     }
 
     #[test]
@@ -373,29 +344,33 @@ mod tests {
         // Sun opposite to orbit normal → beta = -π/2
         let h = DVec3::Z;
         let sun = -DVec3::Z;
-        assert_approx_eq!(beta_angle(h, sun), -FRAC_PI_2, atol <= 1e-15);
+        assert_approx_eq!(beta_angle(h, sun), -Angle::FRAC_PI_2, atol <= 1e-15);
     }
 
     #[test]
     fn test_beta_angle_45_degrees() {
         let h = DVec3::Z;
         let sun = DVec3::new(1.0, 0.0, 1.0).normalize();
-        assert_approx_eq!(beta_angle(h, sun), PI / 4.0, atol <= 1e-15);
+        assert_approx_eq!(beta_angle(h, sun), Angle::FRAC_PI_4, atol <= 1e-15);
     }
 
     #[test]
     fn test_solar_flux_at_1au() {
         assert_approx_eq!(
-            solar_flux(ASTRONOMICAL_UNIT.to_meters()),
-            SOLAR_CONSTANT,
+            solar_flux_w_per_m2(ASTRONOMICAL_UNIT),
+            SOLAR_CONSTANT_W_PER_M2,
             rtol <= 1e-10
         );
     }
 
     #[test]
     fn test_solar_flux_inverse_square() {
-        let d = 2.0 * ASTRONOMICAL_UNIT.to_meters();
-        assert_approx_eq!(solar_flux(d), SOLAR_CONSTANT / 4.0, rtol <= 1e-10);
+        let d = 2.0 * ASTRONOMICAL_UNIT;
+        assert_approx_eq!(
+            solar_flux_w_per_m2(d),
+            SOLAR_CONSTANT_W_PER_M2 / 4.0,
+            rtol <= 1e-10
+        );
     }
 
     #[test]
@@ -461,7 +436,8 @@ mod tests {
         let betas = results.beta_angles_for(sc.id()).expect("beta angles");
         assert!(!betas.values().is_empty());
         for &b in betas.values() {
-            assert!((-FRAC_PI_2..=FRAC_PI_2).contains(&b));
+            let b = Angle::radians(b);
+            assert!(-Angle::FRAC_PI_2 <= b && b <= Angle::FRAC_PI_2);
         }
 
         let fluxes = results.solar_flux_for(sc.id()).expect("solar flux");

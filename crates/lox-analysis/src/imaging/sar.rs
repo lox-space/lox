@@ -8,7 +8,7 @@ use geo::Point;
 use thiserror::Error;
 
 use lox_core::coords::LonLatAlt;
-use lox_core::units::Angle;
+use lox_core::units::{Angle, Distance};
 
 use crate::imaging::analysis::AccessPayload;
 use crate::imaging::aoi::Aoi;
@@ -139,16 +139,18 @@ impl AccessPayload for SarPayload {
         sub_sat: LonLatAlt,
         ground_track_az: Angle,
         aoi: &Aoi,
-        mean_radius_m: f64,
+        mean_radius: Distance,
     ) -> f64 {
         let altitude_m = sub_sat.alt().to_meters();
+        let mean_radius_m = mean_radius.to_meters();
         let (r_min, r_max) = self.ground_range_bounds(altitude_m, mean_radius_m);
 
         let sub_sat_lon = sub_sat.lon().to_degrees();
         let sub_sat_lat = sub_sat.lat().to_degrees();
         let sub_sat_point = Point::new(sub_sat_lon, sub_sat_lat);
 
-        let (nearest, r) = aoi.nearest_point_and_distance(&sub_sat_point, mean_radius_m);
+        let (nearest, r) = aoi.nearest_point_and_distance(&sub_sat_point, mean_radius);
+        let r = r.to_meters();
 
         let annulus_marg = (r - r_min).min(r_max - r);
 
@@ -529,7 +531,7 @@ mod metric_tests {
     use crate::imaging::analysis::AccessPayload;
     use crate::imaging::aoi::Aoi;
 
-    const EARTH_R_M: f64 = 6_371_000.0;
+    const EARTH_R: Distance = Distance::kilometers(6371.0);
 
     /// Tiny ~10-m polygon around (lon_deg, lat_deg) — treated as a point target.
     fn point_aoi(lon_deg: f64, lat_deg: f64) -> Aoi {
@@ -560,7 +562,7 @@ mod metric_tests {
         )
         .unwrap();
         let target = point_aoi(3.6, 0.0);
-        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R_M);
+        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R);
         assert!(m > 0.0, "expected positive metric (in annulus), got {m}");
     }
 
@@ -574,7 +576,7 @@ mod metric_tests {
         )
         .unwrap();
         let target = point_aoi(0.27, 0.0);
-        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R_M);
+        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R);
         assert!(m < 0.0, "expected negative metric (too close), got {m}");
     }
 
@@ -588,7 +590,7 @@ mod metric_tests {
         )
         .unwrap();
         let target = point_aoi(10.0, 0.0);
-        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R_M);
+        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R);
         assert!(m < 0.0, "expected negative metric (too far), got {m}");
     }
 
@@ -602,7 +604,7 @@ mod metric_tests {
         )
         .unwrap();
         let target = point_aoi(0.0, 3.6);
-        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R_M);
+        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R);
         assert!(m < 0.0, "expected negative metric (wrong side), got {m}");
     }
 
@@ -616,7 +618,7 @@ mod metric_tests {
         )
         .unwrap();
         let target = point_aoi(0.0, -3.6);
-        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R_M);
+        let m = payload.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R);
         assert!(
             m > 0.0,
             "expected positive metric (right side, in annulus), got {m}"
@@ -640,8 +642,8 @@ mod metric_tests {
         .unwrap();
         for target_lon_deg in [3.0, 4.0, 5.0, 6.0] {
             let target = point_aoi(target_lon_deg, 0.0);
-            let m_look = look_pl.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R_M);
-            let m_inc = inc_pl.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R_M);
+            let m_look = look_pl.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R);
+            let m_inc = inc_pl.access_metric(sub_sat(), Angle::degrees(90.0), &target, EARTH_R);
             assert_eq!(
                 m_look.signum(),
                 m_inc.signum(),
