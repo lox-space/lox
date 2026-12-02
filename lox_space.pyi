@@ -52,8 +52,6 @@ __all__ = [
     "DataVolumeUnit",
     "Decibel",
     "DecibelUnit",
-    "DecibelWatts",
-    "DecibelWattsUnit",
     "DipolePattern",
     "Distance",
     "DistanceUnit",
@@ -121,6 +119,8 @@ __all__ = [
     "Power",
     "PowerBudgetAnalysis",
     "PowerBudgetResults",
+    "PowerLevel",
+    "PowerLevelUnit",
     "PowerUnit",
     "Pressure",
     "PressureUnit",
@@ -885,8 +885,8 @@ class Decibel:
         ...
 
 @final
-class DecibelWattsUnit:
-    """A unit of `DecibelWatts`.
+class PowerLevelUnit:
+    """A unit of `PowerLevel`.
 
     Multiply a number by a unit to create a quantity, e.g. `10 * lox.dBW`.
 
@@ -898,37 +898,37 @@ class DecibelWattsUnit:
     def symbol(self) -> str:
         """The unit symbol."""
         ...
-    def __mul__(self, value: float, /) -> DecibelWatts: ...
-    def __rmul__(self, value: float, /) -> DecibelWatts: ...
+    def __mul__(self, value: float, /) -> PowerLevel: ...
+    def __rmul__(self, value: float, /) -> PowerLevel: ...
     def __eq__(self, other: object, /) -> bool: ...
     def __hash__(self) -> int: ...
 
 @final
-class DecibelWatts:
+class PowerLevel:
     """A power level in dBW, stored in SI units.
 
     Create one by multiplying a number by a unit, e.g. `10 * lox.dBW`, or with one of the
-    static constructors named after the units, e.g. `DecibelWatts.decibel_watts(10)`.
+    static constructors named after the units, e.g. `PowerLevel.decibel_watts(10)`.
     Convert it to a number with `to(unit)` or one of the `to_*` methods.
     """
     @staticmethod
-    def decibel_watts(value: float) -> DecibelWatts:
+    def decibel_watts(value: float) -> PowerLevel:
         """Creates a power level in dBW from a value in dBW."""
         ...
     def to_decibel_watts(self) -> float:
         """Returns the value in dBW."""
         ...
     @staticmethod
-    def decibel_milliwatts(value: float) -> DecibelWatts:
+    def decibel_milliwatts(value: float) -> PowerLevel:
         """Creates a power level in dBW from a value in dBm."""
         ...
     def to_decibel_milliwatts(self) -> float:
         """Returns the value in dBm."""
         ...
-    def to(self, unit: DecibelWattsUnit) -> float:
+    def to(self, unit: PowerLevelUnit) -> float:
         """Returns the value in the given unit."""
         ...
-    def display_in(self, unit: DecibelWattsUnit, format_spec: str = "") -> str:
+    def display_in(self, unit: PowerLevelUnit, format_spec: str = "") -> str:
         """Returns the value formatted in the given unit, e.g. `"10.0 dBW"`.
 
         Args:
@@ -938,20 +938,20 @@ class DecibelWatts:
         ...
     def __format__(self, format_spec: str, /) -> str: ...
     def __eq__(self, other: object, /) -> bool: ...
-    def __lt__(self, other: DecibelWatts, /) -> bool: ...
-    def __le__(self, other: DecibelWatts, /) -> bool: ...
-    def __gt__(self, other: DecibelWatts, /) -> bool: ...
-    def __ge__(self, other: DecibelWatts, /) -> bool: ...
+    def __lt__(self, other: PowerLevel, /) -> bool: ...
+    def __le__(self, other: PowerLevel, /) -> bool: ...
+    def __gt__(self, other: PowerLevel, /) -> bool: ...
+    def __ge__(self, other: PowerLevel, /) -> bool: ...
     def to_power(self) -> Power:
         """Returns the power level as a linear power."""
         ...
-    def __add__(self, other: Decibel, /) -> DecibelWatts: ...
-    def __radd__(self, other: Decibel, /) -> DecibelWatts: ...
+    def __add__(self, other: Decibel, /) -> PowerLevel: ...
+    def __radd__(self, other: Decibel, /) -> PowerLevel: ...
     @overload
-    def __sub__(self, other: Decibel, /) -> DecibelWatts: ...
+    def __sub__(self, other: Decibel, /) -> PowerLevel: ...
     @overload
-    def __sub__(self, other: DecibelWatts, /) -> Decibel: ...
-    def __sub__(self, other: Decibel | DecibelWatts, /) -> DecibelWatts | Decibel: ...  # type: ignore[misc]
+    def __sub__(self, other: PowerLevel, /) -> Decibel: ...
+    def __sub__(self, other: Decibel | PowerLevel, /) -> PowerLevel | Decibel: ...  # type: ignore[misc]
 
 @final
 class DistanceUnit:
@@ -1346,7 +1346,7 @@ class Power:
     @overload
     def __truediv__(self, other: Power, /) -> float: ...
     def __truediv__(self, other: float | Power, /) -> Power | float: ...  # type: ignore[misc]
-    def to_decibel_watts(self) -> DecibelWatts:
+    def to_decibel_watts(self) -> PowerLevel:
         """Returns the power as a level in dBW."""
         ...
 
@@ -1787,9 +1787,9 @@ TiB: DataVolumeUnit
 """TiB, tebibytes (2⁴⁰ bytes)"""
 dB: DecibelUnit
 """dB, decibels"""
-dBW: DecibelWattsUnit
+dBW: PowerLevelUnit
 """dBW, decibel watts"""
-dBm: DecibelWattsUnit
+dBm: PowerLevelUnit
 """dBm, decibel milliwatts"""
 m: DistanceUnit
 """m, meters"""

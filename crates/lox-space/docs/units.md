@@ -71,8 +71,8 @@ the dimension:
 | `DataRate * TimeDelta` | `DataVolume` |
 | `DataVolume / TimeDelta` | `DataRate` |
 | `DataVolume / DataRate` | `TimeDelta` |
-| `DecibelWatts ± Decibel` | `DecibelWatts` |
-| `DecibelWatts - DecibelWatts` | `Decibel` |
+| `PowerLevel ± Decibel` | `PowerLevel` |
+| `PowerLevel - PowerLevel` | `Decibel` |
 
 Products work with the operands in either order.
 
@@ -80,7 +80,7 @@ Products work with the operands in either order.
 total = 100 * lox.km + 500 * lox.m  # Distance
 ratio = (2 * lox.km) / (500 * lox.m)  # 4.0
 speed = (7 * lox.km) / (1 * lox.seconds)  # Velocity
-eirp = 10 * lox.dBW + 30 * lox.dB  # DecibelWatts
+eirp = 10 * lox.dBW + 30 * lox.dB  # PowerLevel
 ```
 
 ## Unit Constants
@@ -150,7 +150,7 @@ eirp = 10 * lox.dBW + 30 * lox.dB  # DecibelWatts
 |----------|--------|------|
 | `lox.dB` | dB | decibels |
 
-### DecibelWatts
+### PowerLevel
 
 | Constant | Symbol | Unit |
 |----------|--------|------|
@@ -322,11 +322,11 @@ eirp = 10 * lox.dBW + 30 * lox.dB  # DecibelWatts
 
 ---
 
-::: lox_space.DecibelWatts
+::: lox_space.PowerLevel
     options:
       show_source: false
 
-::: lox_space.DecibelWattsUnit
+::: lox_space.PowerLevelUnit
     options:
       show_source: false
 

@@ -20,8 +20,8 @@ use lox_core::elements::{
 };
 use lox_core::units::{
     Angle, AngleUnit, AngularRate, AngularRateUnit, Area, AreaToMass, AreaToMassUnit, AreaUnit,
-    DataRate, DataRateUnit, DataVolume, DataVolumeUnit, Decibel, DecibelUnit, DecibelWatts,
-    DecibelWattsUnit, Distance, DistanceUnit, Frequency, FrequencyUnit, Mass, MassUnit, Power,
+    DataRate, DataRateUnit, DataVolume, DataVolumeUnit, Decibel, DecibelUnit, Distance,
+    DistanceUnit, Frequency, FrequencyUnit, Mass, MassUnit, Power, PowerLevel, PowerLevelUnit,
     PowerUnit, Pressure, PressureUnit, Temperature, TemperatureUnit, Velocity, VelocityUnit,
 };
 
@@ -407,12 +407,12 @@ py_quantity!(
 );
 
 py_quantity!(
-    DecibelWatts,
-    PyDecibelWatts,
-    "DecibelWatts",
-    DecibelWattsUnit,
-    PyDecibelWattsUnit,
-    "DecibelWattsUnit",
+    PowerLevel,
+    PyPowerLevel,
+    "PowerLevel",
+    PowerLevelUnit,
+    PyPowerLevelUnit,
+    "PowerLevelUnit",
     units = [
         (decibel_watts, to_decibel_watts),
         (decibel_milliwatts, to_decibel_milliwatts),
@@ -517,8 +517,8 @@ py_quantity!(
     ops = linear,
     extra = {
         /// Returns the power as a level in dBW.
-        fn to_decibel_watts(&self) -> PyDecibelWatts {
-            PyDecibelWatts(self.0.to_decibel_watts())
+        fn to_decibel_watts(&self) -> PyPowerLevel {
+            PyPowerLevel(self.0.to_decibel_watts())
         }
     }
 );
@@ -663,13 +663,10 @@ pub fn register_units(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyDecibelUnit>()?;
     m.add("dB", PyDecibelUnit(DecibelUnit::Decibels))?;
 
-    m.add_class::<PyDecibelWatts>()?;
-    m.add_class::<PyDecibelWattsUnit>()?;
-    m.add("dBW", PyDecibelWattsUnit(DecibelWattsUnit::DecibelWatts))?;
-    m.add(
-        "dBm",
-        PyDecibelWattsUnit(DecibelWattsUnit::DecibelMilliwatts),
-    )?;
+    m.add_class::<PyPowerLevel>()?;
+    m.add_class::<PyPowerLevelUnit>()?;
+    m.add("dBW", PyPowerLevelUnit(PowerLevelUnit::DecibelWatts))?;
+    m.add("dBm", PyPowerLevelUnit(PowerLevelUnit::DecibelMilliwatts))?;
 
     m.add_class::<PyDistance>()?;
     m.add_class::<PyDistanceUnit>()?;

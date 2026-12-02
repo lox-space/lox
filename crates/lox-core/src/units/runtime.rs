@@ -8,8 +8,8 @@
 use core::fmt::{Display, Formatter, LowerExp, Result, UpperExp};
 
 use super::{
-    Angle, AngularRate, Area, AreaToMass, DataRate, DataVolume, Decibel, DecibelWatts, Distance,
-    Frequency, Mass, Power, Pressure, Temperature, Velocity,
+    Angle, AngularRate, Area, AreaToMass, DataRate, DataVolume, Decibel, Distance, Frequency, Mass,
+    Power, PowerLevel, Pressure, Temperature, Velocity,
 };
 
 /// Error returned when parsing a unit or a `"<value> <unit>"` string fails.
@@ -251,7 +251,7 @@ runtime_units! {
     Decibel, DecibelUnit, si = Decibels {
         Decibels, "dB", decibels, to_decibels;
     }
-    DecibelWatts, DecibelWattsUnit, si = DecibelWatts {
+    PowerLevel, PowerLevelUnit, si = DecibelWatts {
         DecibelWatts, "dBW", decibel_watts, to_decibel_watts;
         DecibelMilliwatts, "dBm", decibel_milliwatts, to_decibel_milliwatts;
     }
@@ -330,8 +330,8 @@ mod tests {
         assert_eq!(DataVolume::kilobytes(1.0).to_string(), "8000 bit");
         assert_eq!("1.5 GiB".parse(), Ok(DataVolume::gibibytes(1.5)));
         assert_eq!("150Mbps".parse(), Ok(DataRate::megabits_per_second(150.0)));
-        assert_eq!(DecibelWatts::decibel_milliwatts(0.0).to_string(), "-30 dBW");
-        assert_eq!("10 dBm".parse(), Ok(DecibelWatts::decibel_watts(-20.0)));
+        assert_eq!(PowerLevel::decibel_milliwatts(0.0).to_string(), "-30 dBW");
+        assert_eq!("10 dBm".parse(), Ok(PowerLevel::decibel_watts(-20.0)));
     }
 
     #[test]
