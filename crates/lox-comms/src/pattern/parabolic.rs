@@ -8,7 +8,7 @@
 
 use std::f64::consts::{FRAC_2_PI, PI};
 
-use lox_core::units::{Angle, Decibel, Distance, Frequency};
+use lox_core::units::{Angle, Area, Decibel, Distance, Frequency};
 
 use crate::antenna::AntennaGain;
 use crate::error::NonPhysicalError;
@@ -100,16 +100,16 @@ impl ParabolicPattern {
         self.efficiency
     }
 
-    /// Returns the physical aperture area in m².
-    pub fn area(&self) -> f64 {
-        let d = self.diameter.to_meters();
-        PI * d * d / 4.0
+    /// Returns the physical aperture area.
+    pub fn area(&self) -> Area {
+        PI / 4.0 * (self.diameter * self.diameter)
     }
 
     /// Returns the peak gain in dBi at the given frequency.
     pub fn peak_gain(&self, frequency: Frequency) -> Decibel {
         let wavelength_m = frequency.wavelength().to_meters();
-        let aperture_gain = 4.0 * PI * self.area() / (wavelength_m * wavelength_m);
+        let aperture_gain =
+            4.0 * PI * self.area().to_square_meters() / (wavelength_m * wavelength_m);
         Decibel::from_linear(aperture_gain) + Decibel::from_linear(self.efficiency)
     }
 
