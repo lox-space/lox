@@ -131,15 +131,15 @@ where
         self
     }
 
-    /// Set the maximum integration step size in seconds.
-    pub fn with_h_max(mut self, h_max: f64) -> Self {
-        self.h_max = h_max;
+    /// Set the maximum integration step size.
+    pub fn with_h_max(mut self, h_max: TimeDelta) -> Self {
+        self.h_max = h_max.as_seconds_f64();
         self
     }
 
-    /// Set the minimum integration step size in seconds.
-    pub fn with_h_min(mut self, h_min: f64) -> Self {
-        self.h_min = h_min;
+    /// Set the minimum integration step size.
+    pub fn with_h_min(mut self, h_min: TimeDelta) -> Self {
+        self.h_min = h_min.as_seconds_f64();
         self
     }
 
