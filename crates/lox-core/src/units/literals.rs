@@ -8,8 +8,8 @@
 //! [`TimeDeltaLiterals`](crate::time::TimeDeltaLiterals).
 
 use super::{
-    Angle, Area, AreaToMass, DataRate, DataVolume, Decibel, DecibelWatts, Distance, Frequency,
-    Mass, Power, Velocity,
+    Angle, Area, AreaToMass, DataRate, DataVolume, Decibel, Distance, Frequency, Mass, Power,
+    PowerLevel, Velocity,
 };
 
 /// A trait for creating [`Angle`] instances from primitives.
@@ -509,41 +509,41 @@ impl DataVolumeLiterals for i64 {
     }
 }
 
-/// A trait for creating [`DecibelWatts`] instances from primitives.
+/// A trait for creating [`PowerLevel`] instances from primitives.
 ///
 /// By default it is implemented for [`f64`] and [`i64`].
 ///
 /// # Examples
 ///
 /// ```
-/// use lox_core::units::literals::DecibelWattsLiterals;
+/// use lox_core::units::literals::PowerLevelLiterals;
 ///
 /// let p = 30.dbm();
 /// assert_eq!(p.to_decibel_watts(), 0.0);
 /// ```
-pub trait DecibelWattsLiterals {
+pub trait PowerLevelLiterals {
     /// Creates a power level from a value in dBW.
-    fn dbw(&self) -> DecibelWatts;
+    fn dbw(&self) -> PowerLevel;
     /// Creates a power level from a value in dBm.
-    fn dbm(&self) -> DecibelWatts;
+    fn dbm(&self) -> PowerLevel;
 }
 
-impl DecibelWattsLiterals for f64 {
-    fn dbw(&self) -> DecibelWatts {
-        DecibelWatts::decibel_watts(*self)
+impl PowerLevelLiterals for f64 {
+    fn dbw(&self) -> PowerLevel {
+        PowerLevel::decibel_watts(*self)
     }
 
-    fn dbm(&self) -> DecibelWatts {
-        DecibelWatts::decibel_milliwatts(*self)
+    fn dbm(&self) -> PowerLevel {
+        PowerLevel::decibel_milliwatts(*self)
     }
 }
 
-impl DecibelWattsLiterals for i64 {
-    fn dbw(&self) -> DecibelWatts {
-        DecibelWatts::decibel_watts(*self as f64)
+impl PowerLevelLiterals for i64 {
+    fn dbw(&self) -> PowerLevel {
+        PowerLevel::decibel_watts(*self as f64)
     }
 
-    fn dbm(&self) -> DecibelWatts {
-        DecibelWatts::decibel_milliwatts(*self as f64)
+    fn dbm(&self) -> PowerLevel {
+        PowerLevel::decibel_milliwatts(*self as f64)
     }
 }

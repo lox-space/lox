@@ -37,8 +37,8 @@ mod sexagesimal;
 
 pub use runtime::{
     AngleUnit, AngularRateUnit, AreaToMassUnit, AreaUnit, DataRateUnit, DataVolumeUnit,
-    DecibelUnit, DecibelWattsUnit, DisplayIn, DistanceUnit, FrequencyUnit, MassUnit,
-    ParseUnitError, PowerUnit, PressureUnit, TemperatureUnit, VelocityUnit,
+    DecibelUnit, DisplayIn, DistanceUnit, FrequencyUnit, MassUnit, ParseUnitError, PowerLevelUnit,
+    PowerUnit, PressureUnit, TemperatureUnit, VelocityUnit,
 };
 pub(crate) use runtime::{parse_value_and_unit, runtime_units};
 pub use sexagesimal::{Dms, Hms, SexagesimalError};
@@ -682,8 +682,8 @@ impl Power {
     }
 
     /// Returns the power level in dBW.
-    pub fn to_decibel_watts(self) -> DecibelWatts {
-        DecibelWatts(10.0 * log10(self.0))
+    pub fn to_decibel_watts(self) -> PowerLevel {
+        PowerLevel(10.0 * log10(self.0))
     }
 }
 
@@ -961,9 +961,9 @@ impl DataVolume {
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd, ApproxEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(transparent)]
-pub struct DecibelWatts(f64);
+pub struct PowerLevel(f64);
 
-impl DecibelWatts {
+impl PowerLevel {
     /// Creates a new power level from an `f64` value in dBW.
     // Named after the unit, like all unit constructors; that it matches the type is incidental.
     #[allow(clippy::self_named_constructors)]
@@ -992,19 +992,19 @@ impl DecibelWatts {
     }
 }
 
-impl From<Power> for DecibelWatts {
+impl From<Power> for PowerLevel {
     fn from(power: Power) -> Self {
         power.to_decibel_watts()
     }
 }
 
-impl From<DecibelWatts> for Power {
-    fn from(level: DecibelWatts) -> Self {
+impl From<PowerLevel> for Power {
+    fn from(level: PowerLevel) -> Self {
         level.to_power()
     }
 }
 
-impl Add<Decibel> for DecibelWatts {
+impl Add<Decibel> for PowerLevel {
     type Output = Self;
 
     fn add(self, rhs: Decibel) -> Self::Output {
@@ -1012,21 +1012,21 @@ impl Add<Decibel> for DecibelWatts {
     }
 }
 
-impl Add<DecibelWatts> for Decibel {
-    type Output = DecibelWatts;
+impl Add<PowerLevel> for Decibel {
+    type Output = PowerLevel;
 
-    fn add(self, rhs: DecibelWatts) -> Self::Output {
-        DecibelWatts(self.0 + rhs.0)
+    fn add(self, rhs: PowerLevel) -> Self::Output {
+        PowerLevel(self.0 + rhs.0)
     }
 }
 
-impl AddAssign<Decibel> for DecibelWatts {
+impl AddAssign<Decibel> for PowerLevel {
     fn add_assign(&mut self, rhs: Decibel) {
         self.0 += rhs.0;
     }
 }
 
-impl Sub<Decibel> for DecibelWatts {
+impl Sub<Decibel> for PowerLevel {
     type Output = Self;
 
     fn sub(self, rhs: Decibel) -> Self::Output {
@@ -1034,13 +1034,13 @@ impl Sub<Decibel> for DecibelWatts {
     }
 }
 
-impl SubAssign<Decibel> for DecibelWatts {
+impl SubAssign<Decibel> for PowerLevel {
     fn sub_assign(&mut self, rhs: Decibel) {
         self.0 -= rhs.0;
     }
 }
 
-impl Sub for DecibelWatts {
+impl Sub for PowerLevel {
     type Output = Decibel;
 
     fn sub(self, rhs: Self) -> Self::Output {
@@ -1048,7 +1048,7 @@ impl Sub for DecibelWatts {
     }
 }
 
-/// Implements the comparison API shared by all unit types and [`DecibelWatts`].
+/// Implements the comparison API shared by all unit types and [`PowerLevel`].
 macro_rules! comparison_impls {
     ($($unit:ident),*) => {
         $(
@@ -1208,7 +1208,7 @@ macro_rules! quantity_impls {
 
 pub(crate) use quantity_impls;
 
-comparison_impls!(DecibelWatts);
+comparison_impls!(PowerLevel);
 
 quantity_impls!(
     Angle,
@@ -2466,17 +2466,17 @@ mod tests {
     }
 
     #[test]
-    fn test_decibel_watts_units() {
-        let p = DecibelWatts::decibel_milliwatts(30.0);
+    fn test_power_level_units() {
+        let p = PowerLevel::decibel_milliwatts(30.0);
         assert_eq!(p.to_decibel_watts(), 0.0);
         assert_eq!(p.to_decibel_milliwatts(), 30.0);
-        assert_eq!(10.dbw(), DecibelWatts::decibel_watts(10.0));
-        assert_eq!(0.0.dbm(), DecibelWatts::decibel_watts(-30.0));
+        assert_eq!(10.dbw(), PowerLevel::decibel_watts(10.0));
+        assert_eq!(0.0.dbm(), PowerLevel::decibel_watts(-30.0));
     }
 
     #[test]
-    fn test_decibel_watts_algebra() {
-        let eirp = DecibelWatts::decibel_watts(55.0);
+    fn test_power_level_algebra() {
+        let eirp = PowerLevel::decibel_watts(55.0);
         let loss = Decibel::decibels(181.7);
         let received = eirp - loss + Decibel::decibels(30.0);
         assert_approx_eq!(received.to_decibel_watts(), -96.7, atol <= 1e-12);
@@ -2485,29 +2485,25 @@ mod tests {
             58.0,
             atol <= 1e-12
         );
-        let margin: Decibel = received - DecibelWatts::decibel_watts(-100.0);
+        let margin: Decibel = received - PowerLevel::decibel_watts(-100.0);
         assert_approx_eq!(margin.to_decibels(), 3.3, atol <= 1e-12);
         let mut level = eirp;
         level -= Decibel::decibels(5.0);
         level += Decibel::decibels(1.0);
-        assert_eq!(level, DecibelWatts::decibel_watts(51.0));
+        assert_eq!(level, PowerLevel::decibel_watts(51.0));
     }
 
     #[test]
-    fn test_decibel_watts_power_conversion() {
+    fn test_power_level_power_conversion() {
         let p = Power::watts(100.0);
+        assert_approx_eq!(PowerLevel::from(p).to_decibel_watts(), 20.0, atol <= 1e-12);
         assert_approx_eq!(
-            DecibelWatts::from(p).to_decibel_watts(),
-            20.0,
-            atol <= 1e-12
-        );
-        assert_approx_eq!(
-            DecibelWatts::decibel_watts(20.0).to_power().to_watts(),
+            PowerLevel::decibel_watts(20.0).to_power().to_watts(),
             100.0,
             rtol <= 1e-12
         );
         assert_approx_eq!(
-            Power::from(DecibelWatts::decibel_milliwatts(30.0)).to_watts(),
+            Power::from(PowerLevel::decibel_milliwatts(30.0)).to_watts(),
             1.0,
             rtol <= 1e-12
         );

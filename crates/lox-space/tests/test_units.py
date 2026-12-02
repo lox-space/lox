@@ -18,7 +18,7 @@ QUANTITIES = [
     (lox.DataRate, lox.DataRateUnit, "bit/s"),
     (lox.DataVolume, lox.DataVolumeUnit, "bit"),
     (lox.Decibel, lox.DecibelUnit, "dB"),
-    (lox.DecibelWatts, lox.DecibelWattsUnit, "dBW"),
+    (lox.PowerLevel, lox.PowerLevelUnit, "dBW"),
     (lox.Distance, lox.DistanceUnit, "m"),
     (lox.Frequency, lox.FrequencyUnit, "Hz"),
     (lox.GravitationalParameter, lox.GravitationalParameterUnit, "m³/s²"),
@@ -178,7 +178,7 @@ def test_cross_dimension_operators():
 def test_decibels():
     p = 20 * lox.W
     level = p.to_decibel_watts()
-    assert isinstance(level, lox.DecibelWatts)
+    assert isinstance(level, lox.PowerLevel)
     assert level.to(lox.dBW) == pytest.approx(13.0103, abs=1e-4)
     assert level.to_power().to_watts() == pytest.approx(20.0)
     eirp = 10 * lox.dBW + 30 * lox.dB
@@ -340,7 +340,7 @@ def test_time_delta_from_seconds_is_exact_for_integers():
         lox.TimeDelta.from_seconds(2.0**70)
 
 
-NON_LINEAR = (lox.DecibelWatts, lox.GravitationalParameter)
+NON_LINEAR = (lox.PowerLevel, lox.GravitationalParameter)
 LINEAR_QUANTITIES = [q for q in QUANTITIES if q[0] not in NON_LINEAR]
 UNITS = {quantity: unit for quantity, unit, _ in QUANTITIES}
 
