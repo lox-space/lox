@@ -11,34 +11,35 @@
 //! Run with `cargo bench -p lox-space --bench geometry`.
 
 use divan::black_box;
-use lox_space::analysis::power::{beta_angle, solar_flux};
+use lox_space::analysis::power::{beta_angle, solar_flux_w_per_m2};
 use lox_space::analysis::visibility::{line_of_sight, line_of_sight_spheroid};
 use lox_space::orbits::DVec3;
+use lox_space::units::Distance;
 
 fn main() {
     divan::main();
 }
 
-// Representative LEO geometry (kilometres): a spacecraft and a target on
-// opposite sides of Earth, plus Earth's radii.
-const R1: DVec3 = DVec3::new(0.0, -4464.696, -5102.509);
-const R2: DVec3 = DVec3::new(0.0, 5740.323, 3189.068);
-const EARTH_EQ_KM: f64 = 6378.137;
-const EARTH_POLAR_KM: f64 = 6356.752;
-const EARTH_MEAN_KM: f64 = 6371.0084;
+// Representative LEO geometry: a spacecraft and a target on opposite sides of
+// Earth, plus Earth's radii.
+const R1: DVec3 = DVec3::new(0.0, -4464696.0, -5102509.0);
+const R2: DVec3 = DVec3::new(0.0, 5740323.0, 3189068.0);
+const EARTH_EQ: Distance = Distance::kilometers(6378.137);
+const EARTH_POLAR: Distance = Distance::kilometers(6356.752);
+const EARTH_MEAN: Distance = Distance::kilometers(6371.0084);
 
 #[divan::bench(sample_size = 1000, sample_count = 1000)]
 fn line_of_sight_spherical(bencher: divan::Bencher) {
-    bencher.bench(|| line_of_sight(black_box(EARTH_MEAN_KM), black_box(R1), black_box(R2)));
+    bencher.bench(|| line_of_sight(black_box(EARTH_MEAN), black_box(R1), black_box(R2)));
 }
 
 #[divan::bench(sample_size = 1000, sample_count = 1000)]
 fn line_of_sight_spheroidal(bencher: divan::Bencher) {
     bencher.bench(|| {
         line_of_sight_spheroid(
-            black_box(EARTH_MEAN_KM),
-            black_box(EARTH_EQ_KM),
-            black_box(EARTH_POLAR_KM),
+            black_box(EARTH_MEAN),
+            black_box(EARTH_EQ),
+            black_box(EARTH_POLAR),
             black_box(R1),
             black_box(R2),
         )
@@ -54,6 +55,6 @@ fn beta_angle_kernel(bencher: divan::Bencher) {
 
 #[divan::bench(sample_size = 1000, sample_count = 1000)]
 fn solar_flux_kernel(bencher: divan::Bencher) {
-    let distance_m = 1.495_978_707e11_f64;
-    bencher.bench(|| solar_flux(black_box(distance_m)));
+    let distance = Distance::astronomical_units(1.0);
+    bencher.bench(|| solar_flux_w_per_m2(black_box(distance)));
 }

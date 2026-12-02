@@ -38,10 +38,6 @@ mod tests {
     use crate::assets::{AssetId, Scenario};
     use crate::imaging::PassDirection;
 
-    // -----------------------------------------------------------------------
-    // Integration tests — full OpticalAccessAnalysis pipeline with Sentinel-2 TLEs
-    // -----------------------------------------------------------------------
-
     /// Propagate a Sentinel-2 TLE into a Trajectory over a 6-hour window.
     fn sentinel2_trajectory(name: &str, line1: &[u8], line2: &[u8]) -> Trajectory {
         use lox_orbits::propagators::Propagator;
@@ -132,18 +128,20 @@ mod tests {
     fn test_imaging_params_nadir_only() {
         let params = OpticalPayload::nadir_only(Distance::kilometers(20.0));
         // Nadir-only: range is just half swath
-        let range = params.max_accessible_ground_range(500_000.0, 6_371_000.0);
-        assert!((range - 10_000.0).abs() < 1e-6);
+        let range = params
+            .max_accessible_ground_range(Distance::kilometers(500.0), Distance::kilometers(6371.0));
+        assert!((range - Distance::kilometers(10.0)).abs() < Distance::meters(1e-6));
     }
 
     #[test]
     fn test_imaging_params_off_nadir() {
         let params = OpticalPayload::off_nadir(Distance::kilometers(20.0), Angle::degrees(30.0));
-        let range = params.max_accessible_ground_range(500_000.0, 6_371_000.0);
+        let range = params
+            .max_accessible_ground_range(Distance::kilometers(500.0), Distance::kilometers(6371.0));
         // Should be > half swath (10 km) due to off-nadir contribution
-        assert!(range > 10_000.0);
+        assert!(range > Distance::kilometers(10.0));
         // For 30° off-nadir at 500 km altitude, expect ~300-400 km total
-        assert!(range > 200_000.0);
+        assert!(range > Distance::kilometers(200.0));
     }
 
     #[test]

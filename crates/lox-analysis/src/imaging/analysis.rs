@@ -13,7 +13,7 @@ use thiserror::Error;
 use crate::events::{DetectError, DetectFn, DetectFnExt as _, UniformSampler};
 use lox_bodies::{CoordinateOrigin, Origin, TryMeanRadius, TrySpheroid};
 use lox_core::coords::LonLatAlt;
-use lox_core::units::Angle;
+use lox_core::units::{Angle, Distance};
 use lox_frames::providers::DefaultRotationProvider;
 use lox_frames::rotations::TryRotation;
 use lox_frames::{Frame, ReferenceFrame};
@@ -52,7 +52,7 @@ pub trait AccessPayload {
         sub_sat: LonLatAlt,
         ground_track_az: Angle,
         aoi: &Aoi,
-        mean_radius_m: f64,
+        mean_radius: Distance,
     ) -> f64;
 
     /// Returns `true` if [`Self::access_metric`] depends on the ground-track
@@ -75,10 +75,6 @@ where
     fn extract(&self) -> Option<P>;
 }
 
-// ---------------------------------------------------------------------------
-// AccessError
-// ---------------------------------------------------------------------------
-
 /// Errors from a generic access analysis run.
 #[derive(Debug, Error)]
 pub enum AccessError {
@@ -89,10 +85,6 @@ pub enum AccessError {
     #[error("pass-direction sampling failed: {0}")]
     PassDirection(#[from] EvalError),
 }
-
-// ---------------------------------------------------------------------------
-// ground_track_azimuth helper
-// ---------------------------------------------------------------------------
 
 /// Ground-track azimuth (from north, clockwise, in [0, 2π)) of a body-fixed
 /// velocity vector at a sub-satellite point.
@@ -107,16 +99,12 @@ fn ground_track_azimuth(sub_sat: LonLatAlt, vel_bf: DVec3) -> Angle {
     Angle::radians(normalized)
 }
 
-// ---------------------------------------------------------------------------
-// SubSatSample helper
-// ---------------------------------------------------------------------------
-
 /// A single per-time sample of the spacecraft state in the body-fixed frame,
 /// pre-resolved into the quantities every per-sample computation needs.
 struct SubSatSample {
     lla: LonLatAlt,
     vel_bf: DVec3,
-    mean_radius_m: f64,
+    mean_radius: Distance,
 }
 
 /// Computes a [`SubSatSample`] from a trajectory at a given time. Centralises
@@ -143,16 +131,13 @@ where
     let pos = state_bf.position();
     let vel_bf = state_bf.velocity();
     let ellipsoid = origin.try_ellipsoid().map_err(EvalError::from)?;
-    let mean_radius_m = origin
-        .try_mean_radius()
-        .map_err(EvalError::from)?
-        .to_meters();
+    let mean_radius = origin.try_mean_radius().map_err(EvalError::from)?;
     let lla = LonLatAlt::from_body_fixed(pos, &ellipsoid)
         .map_err(|e| EvalError::Rotation(Box::new(e)))?;
     Ok(SubSatSample {
         lla,
         vel_bf,
-        mean_radius_m,
+        mean_radius,
     })
 }
 
@@ -172,10 +157,6 @@ fn pass_direction_of(sample: &SubSatSample) -> PassDirection {
         PassDirection::Descending
     }
 }
-
-// ---------------------------------------------------------------------------
-// AccessDetectFn
-// ---------------------------------------------------------------------------
 
 struct AccessDetectFn<'a, P: AccessPayload, O: CoordinateOrigin, R: ReferenceFrame> {
     payload: P,
@@ -205,13 +186,9 @@ where
         };
         Ok(self
             .payload
-            .access_metric(sample.lla, az, self.aoi, sample.mean_radius_m))
+            .access_metric(sample.lla, az, self.aoi, sample.mean_radius))
     }
 }
-
-// ---------------------------------------------------------------------------
-// AccessAnalysis orchestrator
-// ---------------------------------------------------------------------------
 
 /// Generic access analysis: computes per-(spacecraft, AOI) windows for spacecraft
 /// carrying a payload of type `P`.
@@ -343,7 +320,7 @@ mod tests {
             _sub_sat: LonLatAlt,
             _ground_track_az: Angle,
             _aoi: &Aoi,
-            _mean_radius_m: f64,
+            _mean_radius: Distance,
         ) -> f64 {
             self.0
         }
@@ -364,7 +341,7 @@ mod tests {
         let lla = LonLatAlt::from_degrees(0.0, 0.0, 500_000.0).unwrap();
         let p = ConstPayload(42.0);
         assert_eq!(
-            p.access_metric(lla, Angle::degrees(0.0), &aoi, 6_371_000.0),
+            p.access_metric(lla, Angle::degrees(0.0), &aoi, Distance::kilometers(6371.0)),
             42.0,
         );
     }
@@ -411,7 +388,7 @@ mod tests {
         let sample = SubSatSample {
             lla: LonLatAlt::from_degrees(0.0, 0.0, 500_000.0).unwrap(),
             vel_bf: DVec3::new(0.0, 0.0, 1.0), // ECEF +Z is north at the equator
-            mean_radius_m: 6_371_000.0,
+            mean_radius: Distance::kilometers(6371.0),
         };
         assert_eq!(pass_direction_of(&sample), PassDirection::Ascending);
     }
@@ -421,7 +398,7 @@ mod tests {
         let sample = SubSatSample {
             lla: LonLatAlt::from_degrees(0.0, 0.0, 500_000.0).unwrap(),
             vel_bf: DVec3::new(0.0, 0.0, -1.0),
-            mean_radius_m: 6_371_000.0,
+            mean_radius: Distance::kilometers(6371.0),
         };
         assert_eq!(pass_direction_of(&sample), PassDirection::Descending);
     }
@@ -431,7 +408,7 @@ mod tests {
         let sample = SubSatSample {
             lla: LonLatAlt::from_degrees(0.0, 0.0, 500_000.0).unwrap(),
             vel_bf: DVec3::new(0.0, 1.0, 0.0), // pure east, zero north
-            mean_radius_m: 6_371_000.0,
+            mean_radius: Distance::kilometers(6371.0),
         };
         assert_eq!(pass_direction_of(&sample), PassDirection::Ascending);
     }

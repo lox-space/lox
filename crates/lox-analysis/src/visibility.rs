@@ -35,10 +35,6 @@ use lox_orbits::ground::{EllipsoidLocation, Observables};
 use lox_orbits::orbits::{Ensemble, Trajectory, TrajectoryError};
 use lox_orbits::propagators::Propagator;
 
-// ---------------------------------------------------------------------------
-// Line-of-sight geometry
-// ---------------------------------------------------------------------------
-
 // Salvatore Alfano, David Negron, Jr., and Jennifer L. Moore
 // Rapid Determination of Satellite Visibility Periods
 // The Journal of the Astronautical Sciences. Vol. 40, No. 2, April-June 1992, pp. 281-296
@@ -47,26 +43,27 @@ use lox_orbits::propagators::Propagator;
 ///
 /// Returns a positive value when the two position vectors `r1` and `r2` have
 /// mutual line of sight, and a negative value when they are occluded.
-pub fn line_of_sight(radius: f64, r1: DVec3, r2: DVec3) -> f64 {
+pub fn line_of_sight(radius: Distance, r1: DVec3, r2: DVec3) -> Angle {
+    let radius = radius.to_meters();
     let r1n = r1.length();
     let r2n = r2.length();
     let theta1 = radius / r1n;
     let theta2 = radius / r2n;
     // Clamp to the domain of `acos` to avoid floating point errors when `r1 == r2`.
     let theta = (r1.dot(r2) / r1n / r2n).clamp(-1.0, 1.0);
-    theta1.acos() + theta2.acos() - theta.acos()
+    Angle::radians(theta1.acos() + theta2.acos() - theta.acos())
 }
 
 /// Computes the line-of-sight angle for a spheroid body, scaling the z-axis
 /// to account for oblateness before delegating to [`line_of_sight`].
 pub fn line_of_sight_spheroid(
-    mean_radius: f64,
-    radius_eq: f64,
-    radius_p: f64,
+    mean_radius: Distance,
+    radius_eq: Distance,
+    radius_p: Distance,
     r1: DVec3,
     r2: DVec3,
-) -> f64 {
-    let eps = (1.0 - radius_p.powi(2) / radius_eq.powi(2)).sqrt();
+) -> Angle {
+    let eps = (1.0 - (radius_p / radius_eq).powi(2)).sqrt();
     let scale = (1.0 - eps.powi(2)).sqrt();
     let r1 = DVec3::new(r1.x, r1.y, r1.z / scale);
     let r2 = DVec3::new(r2.x, r2.y, r2.z / scale);
@@ -77,26 +74,16 @@ pub fn line_of_sight_spheroid(
 /// around a body that implements [`TrySpheroid`] and [`TryMeanRadius`].
 pub trait LineOfSight: TrySpheroid + TryMeanRadius {
     /// Computes the line-of-sight angle, using a spheroid model when available.
-    fn line_of_sight(&self, r1: DVec3, r2: DVec3) -> Result<f64, UndefinedOriginPropertyError> {
-        let mean_radius = self.try_mean_radius()?.to_meters();
+    fn line_of_sight(&self, r1: DVec3, r2: DVec3) -> Result<Angle, UndefinedOriginPropertyError> {
+        let mean_radius = self.try_mean_radius()?;
         if let (Ok(r_eq), Ok(r_p)) = (self.try_equatorial_radius(), self.try_polar_radius()) {
-            return Ok(line_of_sight_spheroid(
-                mean_radius,
-                r_eq.to_meters(),
-                r_p.to_meters(),
-                r1,
-                r2,
-            ));
+            return Ok(line_of_sight_spheroid(mean_radius, r_eq, r_p, r1, r2));
         }
         Ok(line_of_sight(mean_radius, r1, r2))
     }
 }
 
 impl<T: TrySpheroid + TryMeanRadius> LineOfSight for T {}
-
-// ---------------------------------------------------------------------------
-// Horizon mask
-// ---------------------------------------------------------------------------
 
 /// Errors from constructing a [`HorizonMask`].
 #[derive(Debug, Clone, Error, PartialEq)]
@@ -213,10 +200,6 @@ impl HorizonMask {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Error types
-// ---------------------------------------------------------------------------
-
 /// Errors from visibility interval computation.
 #[derive(Debug, Error)]
 pub enum VisibilityError {
@@ -241,10 +224,6 @@ pub enum PassError {
     #[error(transparent)]
     Eval(#[from] EvalError),
 }
-
-// ---------------------------------------------------------------------------
-// Pass
-// ---------------------------------------------------------------------------
 
 /// A visibility pass between a ground station and spacecraft.
 ///
@@ -401,10 +380,6 @@ impl Pass {
     }
 }
 
-// ---------------------------------------------------------------------------
-// DetectFn error type
-// ---------------------------------------------------------------------------
-
 /// Errors from detect function evaluation.
 #[derive(Debug, Error)]
 pub enum EvalError {
@@ -435,10 +410,6 @@ impl From<RotationError> for EvalError {
         EvalError::Rotation(Box::new(e))
     }
 }
-
-// ---------------------------------------------------------------------------
-// DetectFn implementations
-// ---------------------------------------------------------------------------
 
 /// Elevation above the station's threshold for a ground station / spacecraft
 /// pair.
@@ -561,7 +532,7 @@ where
             .map_err(|e| EvalError::Rotation(Box::new(e)))?;
         let (r_gs_frame, _) = rot.rotate_state(self.gs.body_fixed_position(), DVec3::ZERO);
         let r_gs = r_gs_frame - r_body;
-        Ok(self.body.line_of_sight(r_gs, r_sc)?)
+        Ok(self.body.line_of_sight(r_gs, r_sc)?.to_radians())
     }
 }
 
@@ -590,7 +561,7 @@ where
             .map_err(|e| EvalError::Ephemeris(Box::new(e)))?;
         let r_sc1 = self.sc1.state_at(time.into_dynamic())?.position() - r_body;
         let r_sc2 = self.sc2.state_at(time.into_dynamic())?.position() - r_body;
-        Ok(self.body.line_of_sight(r_sc1, r_sc2)?)
+        Ok(self.body.line_of_sight(r_sc1, r_sc2)?.to_radians())
     }
 }
 
@@ -613,7 +584,7 @@ where
     fn eval(&self, time: Time) -> Result<f64, Self::Error> {
         let r_sc1 = self.sc1.state_at(time.into_dynamic())?.position();
         let r_sc2 = self.sc2.state_at(time.into_dynamic())?.position();
-        Ok(self.body.line_of_sight(r_sc1, r_sc2)?)
+        Ok(self.body.line_of_sight(r_sc1, r_sc2)?.to_radians())
     }
 }
 
@@ -729,10 +700,6 @@ where
         Ok(self.threshold.to_radians_per_second() - omega)
     }
 }
-
-// ---------------------------------------------------------------------------
-// VisibilityResults
-// ---------------------------------------------------------------------------
 
 /// Distinguishes ground-to-space from inter-satellite visibility pairs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -1038,10 +1005,6 @@ impl VisibilityResults {
     }
 }
 
-// ---------------------------------------------------------------------------
-// VisibilityAnalysis
-// ---------------------------------------------------------------------------
-
 /// Marker type for a [`VisibilityAnalysis`] that has not been bound to an
 /// [`Ephemeris`]. The default for the `E` type parameter.
 ///
@@ -1074,11 +1037,6 @@ pub struct VisibilityAnalysis<'a, O: CoordinateOrigin, R: ReferenceFrame, E = No
     max_range: Option<Distance>,
     adaptive: bool,
 }
-
-// ---------------------------------------------------------------------------
-// Block A — generic builder methods (no ephemeris bound, shared across both
-// variants). Also includes `to_passes` since it never consults the ephemeris.
-// ---------------------------------------------------------------------------
 
 impl<'a, O, R, E> VisibilityAnalysis<'a, O, R, E>
 where
@@ -1203,10 +1161,6 @@ where
     }
 }
 
-// ---------------------------------------------------------------------------
-// Block B — `NoEphemeris` constructor and transition to the ephemeris variant.
-// ---------------------------------------------------------------------------
-
 impl<'a, O, R> VisibilityAnalysis<'a, O, R, NoEphemeris>
 where
     O: CoordinateOrigin,
@@ -1263,12 +1217,6 @@ where
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// Block C — `compute()` on the `NoEphemeris` variant.
-// No ephemeris is consulted. The central body is checked via the
-// ephemeris-free `InterSatLosCentralBodyDetectFn`.
-// ---------------------------------------------------------------------------
 
 impl<'a, O, R> VisibilityAnalysis<'a, O, R, NoEphemeris>
 where
@@ -1477,11 +1425,6 @@ where
     }
 }
 
-// ---------------------------------------------------------------------------
-// Block D — `compute()` for the with-ephemeris variant.
-// Methods moved from the old big impl block unchanged.
-// ---------------------------------------------------------------------------
-
 impl<'a, O, R, E> VisibilityAnalysis<'a, O, R, &'a E>
 where
     O: TrySpheroid + TryMeanRadius + Copy + Send + Sync + Into<Origin>,
@@ -1638,10 +1581,6 @@ where
     }
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 #[cfg(test)]
 mod tests {
     use lox_approx::assert_approx_eq;
@@ -1689,27 +1628,27 @@ mod tests {
 
     #[test]
     fn test_line_of_sight() {
-        let r1 = DVec3::new(0.0, -4464.696, -5102.509);
-        let r2 = DVec3::new(0.0, 5740.323, 3189.068);
-        let r_sun = DVec3::new(122233179.0, -76150708.0, 33016374.0);
-        let r = Earth.equatorial_radius().to_kilometers();
+        let r1 = DVec3::new(0.0, -4464696.0, -5102509.0);
+        let r2 = DVec3::new(0.0, 5740323.0, 3189068.0);
+        let r_sun = DVec3::new(122233179e3, -76150708e3, 33016374e3);
+        let r = Earth.equatorial_radius();
 
         let los = line_of_sight(r, r1, r2);
         let los_sun = line_of_sight(r, r1, r_sun);
 
-        assert!(los < 0.0);
-        assert!(los_sun >= 0.0);
+        assert!(los < Angle::ZERO);
+        assert!(los_sun >= Angle::ZERO);
     }
 
     #[test]
     fn test_line_of_sight_identical() {
-        let r1 = DVec3::new(0.0, -4464.696, -5102.509);
-        let r2 = DVec3::new(0.0, -4464.696, -5102.509);
-        let r = Earth.equatorial_radius().to_kilometers();
+        let r1 = DVec3::new(0.0, -4464696.0, -5102509.0);
+        let r2 = DVec3::new(0.0, -4464696.0, -5102509.0);
+        let r = Earth.equatorial_radius();
 
         let los = line_of_sight(r, r1, r2);
 
-        assert!(los >= 0.0);
+        assert!(los >= Angle::ZERO);
     }
 
     #[test]
@@ -1721,8 +1660,8 @@ mod tests {
         let los = Earth.line_of_sight(r1, r2).unwrap();
         let los_sun = Earth.line_of_sight(r1, r_sun).unwrap();
 
-        assert!(los < 0.0);
-        assert!(los_sun >= 0.0);
+        assert!(los < Angle::ZERO);
+        assert!(los_sun >= Angle::ZERO);
     }
 
     #[test]
