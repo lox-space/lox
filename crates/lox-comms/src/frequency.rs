@@ -191,12 +191,12 @@ impl FrequencyRange {
     ///
     /// Both bounds must be finite and positive, with `min < max`.
     pub fn new(min: Frequency, max: Frequency) -> core::result::Result<Self, FrequencyRangeError> {
-        let (min_hz, max_hz) = (min.to_hertz(), max.to_hertz());
-        if !min_hz.is_finite() || !max_hz.is_finite() || min_hz <= 0.0 || max_hz <= 0.0 {
-            return Err(FrequencyRangeError::InvalidBounds { min_hz, max_hz });
+        if !min.is_finite() || !max.is_finite() || min <= Frequency::ZERO || max <= Frequency::ZERO
+        {
+            return Err(FrequencyRangeError::InvalidBounds { min, max });
         }
-        if min_hz >= max_hz {
-            return Err(FrequencyRangeError::EmptyRange { min_hz, max_hz });
+        if min >= max {
+            return Err(FrequencyRangeError::EmptyRange { min, max });
         }
         Ok(Self { min, max })
     }
@@ -210,18 +210,21 @@ impl FrequencyRange {
         min_wavelength: Distance,
         max_wavelength: Distance,
     ) -> core::result::Result<Self, FrequencyRangeError> {
-        let (min_m, max_m) = (min_wavelength.to_meters(), max_wavelength.to_meters());
-        if !min_m.is_finite()
-            || !max_m.is_finite()
-            || min_m <= 0.0
-            || max_m <= 0.0
-            || min_m >= max_m
+        if !min_wavelength.is_finite()
+            || !max_wavelength.is_finite()
+            || min_wavelength <= Distance::ZERO
+            || max_wavelength <= Distance::ZERO
+            || min_wavelength >= max_wavelength
         {
-            return Err(FrequencyRangeError::InvalidWavelengths { min_m, max_m });
+            return Err(FrequencyRangeError::InvalidWavelengths {
+                min: min_wavelength,
+                max: max_wavelength,
+            });
         }
+        let c = SPEED_OF_LIGHT.to_meters_per_second();
         Self::new(
-            Frequency::hertz(SPEED_OF_LIGHT.to_meters_per_second() / max_m),
-            Frequency::hertz(SPEED_OF_LIGHT.to_meters_per_second() / min_m),
+            Frequency::hertz(c / max_wavelength.to_meters()),
+            Frequency::hertz(c / min_wavelength.to_meters()),
         )
     }
 
@@ -288,30 +291,28 @@ impl Display for FrequencyRange {
 #[non_exhaustive]
 pub enum FrequencyRangeError {
     /// A bound is non-finite or non-positive.
-    #[error("frequency bounds must be finite and positive, got {min_hz} Hz and {max_hz} Hz")]
+    #[error("frequency bounds must be finite and positive, got {min} and {max}")]
     InvalidBounds {
-        /// Lower bound in Hz.
-        min_hz: f64,
-        /// Upper bound in Hz.
-        max_hz: f64,
+        /// Lower bound.
+        min: Frequency,
+        /// Upper bound.
+        max: Frequency,
     },
     /// The lower bound is not below the upper bound.
-    #[error("frequency range is empty: min {min_hz} Hz must be less than max {max_hz} Hz")]
+    #[error("frequency range is empty: min {min} must be less than max {max}")]
     EmptyRange {
-        /// Lower bound in Hz.
-        min_hz: f64,
-        /// Upper bound in Hz.
-        max_hz: f64,
+        /// Lower bound.
+        min: Frequency,
+        /// Upper bound.
+        max: Frequency,
     },
     /// A wavelength bound is non-finite, non-positive, or inverted.
-    #[error(
-        "wavelength bounds must be finite, positive, and ascending, got {min_m} m and {max_m} m"
-    )]
+    #[error("wavelength bounds must be finite, positive, and ascending, got {min} and {max}")]
     InvalidWavelengths {
-        /// Shorter wavelength in meters.
-        min_m: f64,
-        /// Longer wavelength in meters.
-        max_m: f64,
+        /// Shorter wavelength.
+        min: Distance,
+        /// Longer wavelength.
+        max: Distance,
     },
 }
 

@@ -113,11 +113,10 @@ impl LossLine {
     ///
     /// Rejects non-finite and negative values — a gain is not a loss.
     pub fn new(kind: LossKind, value: Decibel) -> core::result::Result<Self, PropagationLossError> {
-        let db = value.to_decibels();
-        if !db.is_finite() || db < 0.0 {
+        if !value.is_finite() || value < Decibel::ZERO {
             return Err(PropagationLossError::InvalidValue {
                 label: String::from(kind.label()),
-                value_db: db,
+                value,
             });
         }
         Ok(Self { kind, value })
@@ -440,12 +439,12 @@ impl PropagationLossesBuilder {
 #[non_exhaustive]
 pub enum PropagationLossError {
     /// A loss value is non-finite or negative.
-    #[error("{label} must be finite and non-negative, got {value_db} dB")]
+    #[error("{label} must be finite and non-negative, got {value}")]
     InvalidValue {
         /// Label of the offending line.
         label: String,
-        /// Offending value in dB.
-        value_db: f64,
+        /// Offending value.
+        value: Decibel,
     },
 }
 
