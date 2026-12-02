@@ -17,7 +17,7 @@
 //! antennas) belong to the collection holding them. Shared hardware is
 //! modelled by cloning the component values — they are cheap and immutable.
 
-use lox_core::units::{Angle, Decibel, Frequency, Temperature};
+use lox_core::units::{Angle, Decibel, Frequency, PowerLevel, Temperature};
 
 use crate::antenna::{Antenna, AntennaGain};
 use crate::error::NonPhysicalError;
@@ -111,16 +111,21 @@ impl Eirp for TxChain {
         self.band
     }
 
-    /// Returns the EIRP in dBW at the given carrier and pointing:
+    /// Returns the EIRP at the given carrier and pointing:
     ///
-    /// EIRP = G_ant(carrier, θ, φ) + 10·log₁₀(P) − OBO − feed loss
-    fn eirp_at(&self, carrier: Frequency, pointing: Pointing) -> Result<Decibel, LinkBudgetError> {
+    /// EIRP = P + G_ant(carrier, θ, φ) − OBO − feed loss
+    fn eirp_at(
+        &self,
+        carrier: Frequency,
+        pointing: Pointing,
+    ) -> Result<PowerLevel, LinkBudgetError> {
         check_carrier(carrier, self.band())?;
         let (theta, phi) = self.pattern_angles(pointing)?;
-        Ok(self.antenna.gain(carrier, theta, phi)
-            + Decibel::from_linear(self.transmitter.power().to_watts())
-            - self.transmitter.output_back_off()
-            - self.feed_loss)
+        Ok(
+            self.transmitter.power().to_decibel_watts() + self.antenna.gain(carrier, theta, phi)
+                - self.transmitter.output_back_off()
+                - self.feed_loss,
+        )
     }
 }
 
@@ -342,7 +347,7 @@ impl RxChain {
 )]
 pub struct EirpModel {
     band: FrequencyRange,
-    eirp: Decibel,
+    eirp: PowerLevel,
 }
 
 /// Serde wire format for [`EirpModel`]: forces deserialization through the
@@ -351,7 +356,7 @@ pub struct EirpModel {
 #[derive(serde::Deserialize)]
 struct EirpModelRepr {
     band: FrequencyRange,
-    eirp: Decibel,
+    eirp: PowerLevel,
 }
 
 #[cfg(feature = "serde")]
@@ -367,16 +372,19 @@ impl EirpModel {
     /// Creates a new lumped EIRP model.
     ///
     /// Rejects a non-finite EIRP figure (negative dBW values are valid).
-    pub fn new(band: impl Into<FrequencyRange>, eirp: Decibel) -> Result<Self, NonPhysicalError> {
-        NonPhysicalError::check_finite("EIRP [dBW]", eirp.to_decibels())?;
+    pub fn new(
+        band: impl Into<FrequencyRange>,
+        eirp: PowerLevel,
+    ) -> Result<Self, NonPhysicalError> {
+        NonPhysicalError::check_finite("EIRP [dBW]", eirp.to_decibel_watts())?;
         Ok(Self {
             band: band.into(),
             eirp,
         })
     }
 
-    /// Returns the effective isotropic radiated power in dBW.
-    pub fn eirp(&self) -> Decibel {
+    /// Returns the effective isotropic radiated power.
+    pub fn eirp(&self) -> PowerLevel {
         self.eirp
     }
 }
@@ -387,7 +395,11 @@ impl Eirp for EirpModel {
     }
 
     /// Returns the stored figure; the pointing is ignored.
-    fn eirp_at(&self, carrier: Frequency, _pointing: Pointing) -> Result<Decibel, LinkBudgetError> {
+    fn eirp_at(
+        &self,
+        carrier: Frequency,
+        _pointing: Pointing,
+    ) -> Result<PowerLevel, LinkBudgetError> {
         check_carrier(carrier, self.band)?;
         Ok(self.eirp)
     }
@@ -490,7 +502,11 @@ impl Eirp for TxTerminal {
         }
     }
 
-    fn eirp_at(&self, carrier: Frequency, pointing: Pointing) -> Result<Decibel, LinkBudgetError> {
+    fn eirp_at(
+        &self,
+        carrier: Frequency,
+        pointing: Pointing,
+    ) -> Result<PowerLevel, LinkBudgetError> {
         match self {
             TxTerminal::Component(chain) => chain.eirp_at(carrier, pointing),
             TxTerminal::Lumped(model) => model.eirp_at(carrier, pointing),
@@ -585,7 +601,7 @@ fn pattern_angles(
 mod tests {
     use lox_approx::assert_approx_eq;
     use lox_core::units::Power;
-    use lox_core::units::literals::{DecibelLiterals, FrequencyLiterals};
+    use lox_core::units::literals::{DecibelLiterals, FrequencyLiterals, PowerLevelLiterals};
 
     use crate::antenna::ConstantAntenna;
     use crate::receiver::{CascadeReceiver, NoiseStage, NoiseTempReceiver};
@@ -623,7 +639,7 @@ mod tests {
     fn test_tx_chain_eirp_with_feed_loss() {
         // EIRP = 46 + 10·log10(10) − 0 (OBO) − 1 (feed) = 55 dBW
         let eirp = tx_chain().eirp_at(29.0.ghz(), Pointing::Boresight).unwrap();
-        assert_approx_eq!(eirp.to_decibels(), 55.0, atol <= 1e-10);
+        assert_approx_eq!(eirp.to_decibel_watts(), 55.0, atol <= 1e-10);
     }
 
     #[test]
@@ -746,11 +762,11 @@ mod tests {
 
     #[test]
     fn test_lumped_terminals_return_stored_figures() {
-        let eirp = EirpModel::new(ka_band(), 55.0.db()).unwrap();
+        let eirp = EirpModel::new(ka_band(), 55.0.dbw()).unwrap();
         assert_approx_eq!(
             eirp.eirp_at(29.0.ghz(), Pointing::Boresight)
                 .unwrap()
-                .to_decibels(),
+                .to_decibel_watts(),
             55.0,
             atol <= 1e-15
         );
@@ -776,7 +792,7 @@ mod tests {
         assert!(matches!(err, Err(LinkBudgetError::CarrierOutOfBand { .. })));
         let err = rx_chain().gt_at(10.0.ghz(), Pointing::Boresight);
         assert!(matches!(err, Err(LinkBudgetError::CarrierOutOfBand { .. })));
-        let err = EirpModel::new(ka_band(), 55.0.db())
+        let err = EirpModel::new(ka_band(), 55.0.dbw())
             .unwrap()
             .eirp_at(10.0.ghz(), Pointing::Boresight);
         assert!(matches!(err, Err(LinkBudgetError::CarrierOutOfBand { .. })));
@@ -834,7 +850,7 @@ mod tests {
             )
             .is_err()
         );
-        assert!(EirpModel::new(ka_band(), Decibel::decibels(f64::NAN)).is_err());
+        assert!(EirpModel::new(ka_band(), PowerLevel::decibel_watts(f64::NAN)).is_err());
         assert!(GtModel::new(ka_band(), Decibel::decibels(f64::INFINITY)).is_err());
     }
 
@@ -944,7 +960,7 @@ mod tests {
             atol <= 1e-12
         );
 
-        let tx: TxTerminal = EirpModel::new(ka_band(), 55.0.db()).unwrap().into();
+        let tx: TxTerminal = EirpModel::new(ka_band(), 55.0.dbw()).unwrap().into();
         let json = serde_json::to_string(&tx).unwrap();
         assert!(serde_json::from_str::<TxTerminal>(&json).is_ok());
         let bad = json.replace("\"eirp\":55.0", "\"eirp\":null");
@@ -962,12 +978,12 @@ mod tests {
         assert_approx_eq!(
             tx.eirp_at(29.0.ghz(), Pointing::Boresight)
                 .unwrap()
-                .to_decibels(),
+                .to_decibel_watts(),
             55.0,
             atol <= 1e-10
         );
 
-        let tx: TxTerminal = EirpModel::new(ka_band(), 55.0.db()).unwrap().into();
+        let tx: TxTerminal = EirpModel::new(ka_band(), 55.0.dbw()).unwrap().into();
         assert!(matches!(tx, TxTerminal::Lumped(_)));
         assert!(tx.band().contains(29.0.ghz()));
 

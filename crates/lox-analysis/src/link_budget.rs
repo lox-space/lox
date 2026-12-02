@@ -1146,7 +1146,7 @@ mod tests {
     use lox_comms::transmitter::AmplifierTransmitter;
     use lox_comms::{AtmosphericLosses, FrequencyBand, FrequencyRange};
     use lox_core::coords::LonLatAlt;
-    use lox_core::units::{Power, Temperature};
+    use lox_core::units::{Power, PowerLevel, Temperature};
     use lox_orbits::propagators::OrbitSource;
     use lox_test_utils::read_data_file;
     use lox_time::time_scales::TimeScale;
@@ -1283,7 +1283,7 @@ mod tests {
     fn lumped(eirp_dbw: f64, gt_db_k: f64) -> (TxTerminal, RxTerminal) {
         let band = FrequencyBand::X;
         (
-            EirpModel::new(band, Decibel::decibels(eirp_dbw))
+            EirpModel::new(band, PowerLevel::decibel_watts(eirp_dbw))
                 .unwrap()
                 .into(),
             GtModel::new(band, Decibel::decibels(gt_db_k))
@@ -1494,11 +1494,11 @@ mod tests {
     fn test_uplink_and_downlink_are_distinct_links() {
         let f = fixture();
         let band = FrequencyBand::X;
-        let sc_tx: TxTerminal = EirpModel::new(band, Decibel::decibels(200.0))
+        let sc_tx: TxTerminal = EirpModel::new(band, PowerLevel::decibel_watts(200.0))
             .unwrap()
             .into();
         let sc_rx: RxTerminal = GtModel::new(band, Decibel::decibels(40.0)).unwrap().into();
-        let gs_tx: TxTerminal = EirpModel::new(band, Decibel::decibels(200.0))
+        let gs_tx: TxTerminal = EirpModel::new(band, PowerLevel::decibel_watts(200.0))
             .unwrap()
             .into();
         let gs_rx: RxTerminal = GtModel::new(band, Decibel::decibels(40.0)).unwrap().into();

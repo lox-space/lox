@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Helge Eichhorn <git@helgeeichhorn.de>
 // SPDX-FileCopyrightText: 2026 Torkil Rein Gustavsen <torkilrg@ksat.no>
 //
 // SPDX-License-Identifier: MPL-2.0
@@ -22,7 +23,7 @@ use lox_space::comms::channel::Channel;
 use lox_space::comms::modcod::dvb_s2;
 use lox_space::comms::terminal::{EirpModel, GtModel};
 use lox_space::comms::{AtmosphericLosses, ElevationProfile, FrequencyBand, SitePropagation};
-use lox_space::core::units::{Decibel, Frequency};
+use lox_space::core::units::{Decibel, Frequency, PowerLevel};
 use lox_space::frames::Frame;
 use lox_space::itur::DEFAULT_PROFILE_ELEVATIONS;
 
@@ -40,7 +41,7 @@ fn main() {
 fn setup() -> (Scenario, common::DynamicEnsemble, VisibilityResults) {
     let (bare, ensemble) = common::setup_dynamic();
     let band = FrequencyBand::X;
-    let tx = EirpModel::new(band, Decibel::decibels(20.0)).unwrap();
+    let tx = EirpModel::new(band, PowerLevel::decibel_watts(20.0)).unwrap();
     let rx = GtModel::new(band, Decibel::decibels(20.0)).unwrap();
     let spacecraft = bare.spacecraft()[0]
         .clone()

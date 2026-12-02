@@ -273,16 +273,16 @@ NOISE_POWER_CASES = [
 
 def t_sys_from_stats(stats, bandwidth_hz):
     """Recovers T_sys in Kelvin from the noise power reported by LinkBudget."""
-    return 10.0 ** ((stats.noise_power(bandwidth_hz * lox.Hz)).to_decibels() / 10.0) / (
-        BOLTZMANN_CONSTANT * bandwidth_hz
-    )
+    return 10.0 ** (
+        (stats.noise_power(bandwidth_hz * lox.Hz)).to_decibel_watts() / 10.0
+    ) / (BOLTZMANN_CONSTANT * bandwidth_hz)
 
 
 @pytest.mark.parametrize("t_sys_k,bandwidth_hz", NOISE_POWER_CASES)
 def test_noise_power(t_sys_k, bandwidth_hz):
     """LinkBudget.noise_power should agree with spacelink to 0.001 dBW."""
     stats = noise_temp_link_budget(t_sys_k)
-    lox_dbw = (stats.noise_power(bandwidth_hz * lox.Hz)).to_decibels()
+    lox_dbw = (stats.noise_power(bandwidth_hz * lox.Hz)).to_decibel_watts()
     sl_w = float(sl_noise_power(bandwidth_hz * u.Hz, t_sys_k * u.K).to(u.W).value)
     sl_dbw = 10.0 * math.log10(sl_w)
     assert lox_dbw == pytest.approx(sl_dbw, abs=1e-3)
@@ -327,7 +327,7 @@ def test_noise_power_density(t_sys_k):
     """k_B · T should agree between lox and spacelink to 0.001 dB."""
     stats = noise_temp_link_budget(t_sys_k)
     # noise_power(BW=1Hz) = 10·log₁₀(k_B · T · 1) = noise power density in dBW/Hz
-    lox_dbw_hz = (stats.noise_power(1.0 * lox.Hz)).to_decibels()
+    lox_dbw_hz = (stats.noise_power(1.0 * lox.Hz)).to_decibel_watts()
     sl_w_hz = float(sl_npd(t_sys_k * u.K).to(u.W / u.Hz).value)
     sl_dbw_hz = 10.0 * math.log10(sl_w_hz)
     assert lox_dbw_hz == pytest.approx(sl_dbw_hz, abs=1e-3)

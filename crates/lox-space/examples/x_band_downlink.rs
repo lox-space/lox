@@ -84,7 +84,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("TX band:             {}", tx.band());
     println!(
         "EIRP toward station: {:.1} dBW",
-        tx.eirp_at(carrier, tx_pointing)?.to_decibels()
+        tx.eirp_at(carrier, tx_pointing)?.to_decibel_watts()
     );
     println!(
         "Station G/T:         {:.1} dB/K",

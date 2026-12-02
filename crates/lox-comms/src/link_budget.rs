@@ -10,7 +10,7 @@
 //! built-in implementors live in [`terminal`](crate::terminal); custom ends
 //! only need to answer the trait questions.
 
-use lox_core::units::{DataRate, Decibel, Distance, Frequency, Power, Temperature};
+use lox_core::units::{DataRate, Decibel, Distance, Frequency, Power, PowerLevel, Temperature};
 
 use crate::channel::{Channel, LinkDirection};
 use crate::error::NonPhysicalError;
@@ -22,8 +22,8 @@ use crate::{BOLTZMANN_CONSTANT, LinkBudgetError};
 
 pub use crate::losses::PropagationLosses;
 
-/// Boltzmann constant in dB(W/Hz/K).
-const BOLTZMANN_CONSTANT_DB: Decibel = Decibel::decibels(-228.599_167_173_217_67);
+/// Boltzmann constant as the noise power density of 1 K in 1 Hz, in dBW.
+const BOLTZMANN_CONSTANT_DBW: PowerLevel = PowerLevel::decibel_watts(-228.599_167_173_217_67);
 
 /// Effective mean radiating temperature of the absorbing atmosphere
 /// (ITU-R P.618 §8.2).
@@ -61,10 +61,14 @@ pub trait Eirp {
     /// rejected.
     fn band(&self) -> FrequencyRange;
 
-    /// Returns the EIRP in dBW at the given carrier and pointing.
+    /// Returns the EIRP at the given carrier and pointing.
     ///
     /// Errors when the carrier lies outside [`Self::band`].
-    fn eirp_at(&self, carrier: Frequency, pointing: Pointing) -> Result<Decibel, LinkBudgetError>;
+    fn eirp_at(
+        &self,
+        carrier: Frequency,
+        pointing: Pointing,
+    ) -> Result<PowerLevel, LinkBudgetError>;
 }
 
 /// Absolute receive-side terms, both referred to the antenna flange.
@@ -433,7 +437,7 @@ pub struct LinkBudget {
     /// Free-space path loss.
     pub fspl: Decibel,
     /// EIRP of the transmitter.
-    pub eirp: Decibel,
+    pub eirp: PowerLevel,
     /// Receiver G/T under clear-sky conditions.
     pub gt: Decibel,
     /// Receiver G/T with the antenna noise temperature degraded by
@@ -445,7 +449,7 @@ pub struct LinkBudget {
     /// Environmental losses.
     pub losses: PropagationLosses,
     /// Received carrier power. `None` for receive ends without [`RxTerms`].
-    pub carrier_rx_power: Option<Decibel>,
+    pub carrier_rx_power: Option<PowerLevel>,
     /// Effective receive terms the budget was computed with (rain-degraded
     /// on downlinks). `None` for aggregate-figure ends.
     pub rx_terms: Option<RxTerms>,
@@ -500,7 +504,9 @@ impl LinkBudget {
         let fspl = free_space_path_loss(params.range, carrier);
         let env_loss = params.losses.total();
 
-        let c_n0 = eirp + effective_gt - fspl - env_loss - BOLTZMANN_CONSTANT_DB;
+        // EIRP + G/T − L is the received carrier power per kelvin of noise
+        // temperature; referring it to k·1 K·1 Hz leaves the ratio C/N₀.
+        let c_n0 = (eirp + effective_gt - fspl - env_loss) - BOLTZMANN_CONSTANT_DBW;
 
         let carrier_rx_power = effective_terms
             .as_ref()
@@ -536,17 +542,18 @@ impl LinkBudget {
     /// [`LinkBudgetError::AbsolutePowerUnavailable`] for aggregate-figure
     /// ends (check [`Self::rx_terms`] to probe availability without an
     /// error).
-    pub fn noise_power(&self, bandwidth: Frequency) -> Result<Decibel, LinkBudgetError> {
+    pub fn noise_power(&self, bandwidth: Frequency) -> Result<PowerLevel, LinkBudgetError> {
         NonPhysicalError::check_positive("noise bandwidth [Hz]", bandwidth.to_hertz())?;
         let terms = self
             .rx_terms
             .as_ref()
             .ok_or(LinkBudgetError::AbsolutePowerUnavailable)?;
-        Ok(Decibel::from_linear(
+        Ok(Power::watts(
             terms.system_noise_temperature().to_kelvin()
                 * BOLTZMANN_CONSTANT
                 * bandwidth.to_hertz(),
-        ))
+        )
+        .to_decibel_watts())
     }
 
     /// Returns the budget as ordered report lines:
@@ -557,7 +564,11 @@ impl LinkBudget {
     /// carries the +228.6 dB(Hz·K/W) term that makes the column sum.
     pub fn budget_lines(&self) -> Vec<BudgetLine> {
         let mut lines = vec![
-            BudgetLine::new("EIRP", self.eirp, LineKind::Gain),
+            BudgetLine::new(
+                "EIRP",
+                Decibel::decibels(self.eirp.to_decibel_watts()),
+                LineKind::Gain,
+            ),
             BudgetLine::new("Free-space path loss", self.fspl, LineKind::Loss),
         ];
         for loss in self.losses.lines() {
@@ -577,7 +588,7 @@ impl LinkBudget {
         }
         lines.push(BudgetLine::new(
             "Boltzmann constant",
-            -BOLTZMANN_CONSTANT_DB,
+            Decibel::decibels(-BOLTZMANN_CONSTANT_DBW.to_decibel_watts()),
             LineKind::Gain,
         ));
         lines.push(BudgetLine::new("C/N0", self.c_n0, LineKind::Total));
@@ -716,15 +727,15 @@ impl ModulatedLinkBudget {
             interference_power.to_watts(),
         )?;
         let bandwidth = self.channel.bandwidth();
-        let noise_linear = self.budget.noise_power(bandwidth)?.to_linear();
+        let noise = self.budget.noise_power(bandwidth)?.to_power();
         let carrier = self
             .budget
             .carrier_rx_power
             .ok_or(LinkBudgetError::AbsolutePowerUnavailable)?;
 
-        let total_ni = noise_linear + interference_power.to_watts();
+        let total_ni = Power::watts(noise.to_watts() + interference_power.to_watts());
         let c_n0i0 =
-            carrier - Decibel::from_linear(total_ni) + Decibel::from_linear(bandwidth.to_hertz());
+            carrier - total_ni.to_decibel_watts() + Decibel::from_linear(bandwidth.to_hertz());
         let c_n0_to_eb_n0 = self.eb_n0 - self.budget.c_n0;
         let eb_n0i0 = c_n0i0 + c_n0_to_eb_n0;
 
@@ -790,7 +801,7 @@ pub fn frequency_overlap_factor(
 #[cfg(test)]
 mod tests {
     use lox_approx::assert_approx_eq;
-    use lox_core::units::literals::{DecibelLiterals, FrequencyLiterals};
+    use lox_core::units::literals::{DecibelLiterals, FrequencyLiterals, PowerLevelLiterals};
     use lox_core::units::{Power, Temperature};
 
     use crate::antenna::ConstantAntenna;
@@ -858,7 +869,7 @@ mod tests {
 
     fn lumped_stats() -> LinkBudget {
         LinkBudget::new(
-            &EirpModel::new(ka_band(), 55.0.db()).unwrap(),
+            &EirpModel::new(ka_band(), 55.0.dbw()).unwrap(),
             &GtModel::new(ka_band(), 3.01.db()).unwrap(),
             &link_conditions(),
         )
@@ -874,8 +885,8 @@ mod tests {
             ka_band()
         }
 
-        fn eirp_at(&self, _: Frequency, _: Pointing) -> Result<Decibel, LinkBudgetError> {
-            Ok(55.0.db())
+        fn eirp_at(&self, _: Frequency, _: Pointing) -> Result<PowerLevel, LinkBudgetError> {
+            Ok(55.0.dbw())
         }
     }
 
@@ -932,7 +943,7 @@ mod tests {
     fn test_for_link_component_budget() {
         let stats = component_stats();
         // EIRP = 46 + 10·log10(10) − 1 = 55 dBW
-        assert_approx_eq!(stats.eirp.to_decibels(), 55.0, atol <= 1e-10);
+        assert_approx_eq!(stats.eirp.to_decibel_watts(), 55.0, atol <= 1e-10);
         // G/T = 30 − 10·log10(500) = 3.0103 dB/K
         assert_approx_eq!(stats.gt.to_decibels(), 3.0103, atol <= 1e-3);
         // FSPL at 1000 km, 29 GHz ≈ 181.696 dB
@@ -941,7 +952,7 @@ mod tests {
         assert_approx_eq!(stats.c_n0.to_decibels(), 104.913, atol <= 0.01);
         // P_rx = 55 − 181.696 + 30 = −96.696 dBW
         assert_approx_eq!(
-            stats.carrier_rx_power.unwrap().to_decibels(),
+            stats.carrier_rx_power.unwrap().to_decibel_watts(),
             -96.696,
             atol <= 0.01
         );
@@ -980,7 +991,7 @@ mod tests {
     fn test_for_link_rejects_carrier_out_of_band() {
         // 29 GHz fits the TX band but not the RX band.
         let err = LinkBudget::new(
-            &EirpModel::new(ka_band(), 55.0.db()).unwrap(),
+            &EirpModel::new(ka_band(), 55.0.dbw()).unwrap(),
             &GtModel::new(
                 FrequencyRange::new(17.0.ghz(), 21.0.ghz()).unwrap(),
                 3.01.db(),
@@ -999,7 +1010,7 @@ mod tests {
         let err = LinkBudget::new(
             &EirpModel::new(
                 FrequencyRange::new(17.0.ghz(), 21.0.ghz()).unwrap(),
-                55.0.db(),
+                55.0.dbw(),
             )
             .unwrap(),
             &GtModel::new(ka_band(), 3.01.db()).unwrap(),
@@ -1131,7 +1142,7 @@ mod tests {
     #[test]
     fn test_for_link_lumped_downlink_stays_clear_sky() {
         // An aggregate G/T figure cannot be degraded — documented caveat.
-        let tx = EirpModel::new(ka_band(), 55.0.db()).unwrap();
+        let tx = EirpModel::new(ka_band(), 55.0.dbw()).unwrap();
         let rx = GtModel::new(ka_band(), 3.01.db()).unwrap();
         let clear = LinkBudget::new(&tx, &rx, &faded_params(None)).unwrap();
         let faded =
@@ -1213,7 +1224,7 @@ mod tests {
             .build()
             .unwrap();
         let faded = LinkBudget::new(
-            &EirpModel::new(ka_band(), 55.0.db()).unwrap(),
+            &EirpModel::new(ka_band(), 55.0.dbw()).unwrap(),
             &GtModel::new(ka_band(), 3.01.db()).unwrap(),
             &params,
         )
