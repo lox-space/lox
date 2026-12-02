@@ -445,7 +445,7 @@ def test_transmitter_eirp():
     # EIRP = 10 + 10*log10(5) - 1 = 15.99 dBW
     tx = make_tx(gain=10.0, power=5.0, feed_loss=1.0)
     stats = link_budget(tx, make_rx())
-    assert stats.eirp.to_decibels() == pytest.approx(15.99, abs=0.01)
+    assert stats.eirp.to_decibel_watts() == pytest.approx(15.99, abs=0.01)
 
 
 def test_transmitter_getters():
@@ -791,7 +791,7 @@ def test_freq_overlap_partial():
 
 def test_link_budget_noise_power():
     budget = link_budget(make_tx(), make_rx())
-    assert (budget.noise_power(1.0 * lox.MHz)).to_decibels() == pytest.approx(
+    assert (budget.noise_power(1.0 * lox.MHz)).to_decibel_watts() == pytest.approx(
         -141.61, abs=0.01
     )
 
@@ -809,7 +809,7 @@ def test_link_stats_end_to_end():
     modulated = stats.modulate(ch, mc, design_margin=3.0 * lox.dB)
 
     # EIRP = 46 + 10 - 1 = 55 dBW
-    assert stats.eirp.to_decibels() == pytest.approx(55.0, abs=0.01)
+    assert stats.eirp.to_decibel_watts() == pytest.approx(55.0, abs=0.01)
     # FSPL at 1000 km, 29 GHz
     assert stats.fspl.to_decibels() == pytest.approx(181.7, abs=0.1)
     # C/N0
@@ -999,7 +999,7 @@ def test_modcod_information_rate():
 def test_link_stats_carrier_power():
     stats = link_budget(make_tx(), make_rx())
     # carrier_rx_power should be finite for component-tier links
-    assert math.isfinite(stats.carrier_rx_power.to_decibels())
+    assert math.isfinite(stats.carrier_rx_power.to_decibel_watts())
 
 
 def test_tx_chain_invalid_antenna():
@@ -1104,15 +1104,15 @@ def test_link_stats_all_getters():
     # Derived views take the bandwidth explicitly.
     assert math.isfinite(stats.c_n(ch.bandwidth()).to_decibels())
     assert stats.carrier_rx_power is not None
-    assert math.isfinite(stats.carrier_rx_power.to_decibels())
+    assert math.isfinite(stats.carrier_rx_power.to_decibel_watts())
     assert stats.noise_power(ch.bandwidth()) is not None
-    assert math.isfinite(stats.noise_power(ch.bandwidth()).to_decibels())
+    assert math.isfinite(stats.noise_power(ch.bandwidth()).to_decibel_watts())
     assert math.isfinite(stats.gt.to_decibels())
     # C/N0 consistency through the views.
     bw = ch.bandwidth()
     c_n0 = (
-        stats.carrier_rx_power.to_decibels()
-        - stats.noise_power(bw).to_decibels()
+        stats.carrier_rx_power.to_decibel_watts()
+        - stats.noise_power(bw).to_decibel_watts()
         + 10 * math.log10(bw.to_hertz())
     )
     assert stats.c_n0.to_decibels() == pytest.approx(c_n0, abs=1e-9)
@@ -1144,7 +1144,7 @@ def test_slant_range():
 
 def test_power_flux_density():
     pfd = lox.power_flux_density(
-        eirp=0.0 * lox.dB,
+        eirp=0.0 * lox.dBW,
         distance=1000.0 * lox.km,
         occupied_bw=1 * lox.MHz,
         reference_bw=1 * lox.MHz,
@@ -1216,7 +1216,7 @@ def test_transmitter_eirp_complex_antenna():
     p = lox.ParabolicPattern(diameter=0.98 * lox.m, efficiency=0.45)
     a = lox.PatternedAntenna(pattern=p)
     stats = link_budget(make_tx(antenna=a), make_rx())
-    assert math.isfinite(stats.eirp.to_decibels())
+    assert math.isfinite(stats.eirp.to_decibel_watts())
 
 
 def test_tx_chain_rejects_negative_feed_loss():
@@ -1234,7 +1234,7 @@ def test_tx_chain_rejects_negative_feed_loss():
 
 
 def test_lumped_link_interference_requires_absolute_power():
-    tx = lox.EirpModel(KA_BAND, 55.0 * lox.dB)
+    tx = lox.EirpModel(KA_BAND, 55.0 * lox.dBW)
     rx = lox.GtModel(KA_BAND, 3.01 * lox.dB)
     channel = lox.Channel(symbol_rate=5.0 * lox.MHz)
     mc = lox.ModCod("test", lox.Modulation("QPSK"), 0.5, 10.0 * lox.dB)
@@ -1296,7 +1296,7 @@ def test_link_stats_off_boresight_angle_reduces_eirp():
     tx_ant = lox.PatternedAntenna(pattern=pattern)
     boresight = link_budget(make_tx(antenna=tx_ant), make_rx())
     off = link_budget(make_tx(antenna=tx_ant), make_rx(), tx_angle=2.0 * lox.deg)
-    assert off.eirp.to_decibels() < boresight.eirp.to_decibels()
+    assert off.eirp.to_decibel_watts() < boresight.eirp.to_decibel_watts()
 
 
 def test_link_stats_defaults_to_boresight():
@@ -1321,7 +1321,7 @@ def test_link_stats_direction_pointing():
         tx_direction=[0.0, 0.0, 1.0],
     )
 
-    assert off_axis.eirp.to_decibels() < on_axis.eirp.to_decibels()
+    assert off_axis.eirp.to_decibel_watts() < on_axis.eirp.to_decibel_watts()
 
 
 def test_link_stats_rejects_angle_and_direction():
@@ -1439,15 +1439,15 @@ def test_for_link_reference_values():
     # 30 dBi / 500 K \u2192 G/T 3.0103 dB/K; C/N0 104.913 dB\u00b7Hz at 1000 km.
     stats = link_budget(make_tx(), make_rx())
 
-    assert stats.eirp.to_decibels() == pytest.approx(55.0, abs=0.01)
+    assert stats.eirp.to_decibel_watts() == pytest.approx(55.0, abs=0.01)
     assert stats.gt.to_decibels() == pytest.approx(3.0103, abs=0.01)
     assert stats.c_n0.to_decibels() == pytest.approx(104.913, abs=0.01)
-    assert math.isfinite(stats.carrier_rx_power.to_decibels())
+    assert math.isfinite(stats.carrier_rx_power.to_decibel_watts())
 
 
 def test_lumped_link():
     stats = lox.LinkBudget(
-        lox.EirpModel(KA_BAND, 55.0 * lox.dB),
+        lox.EirpModel(KA_BAND, 55.0 * lox.dBW),
         lox.GtModel(KA_BAND, 3.01 * lox.dB),
         carrier=29.0 * lox.GHz,
         range=1000.0 * lox.km,
@@ -1461,7 +1461,7 @@ def test_for_link_carrier_out_of_band():
     rx_band = lox.FrequencyRange(17.0 * lox.GHz, 21.0 * lox.GHz)
     with pytest.raises(ValueError, match="outside the supported range"):
         lox.LinkBudget(
-            lox.EirpModel(KA_BAND, 55.0 * lox.dB),
+            lox.EirpModel(KA_BAND, 55.0 * lox.dBW),
             lox.GtModel(rx_band, 3.01 * lox.dB),
             carrier=29.0 * lox.GHz,
             range=1000.0 * lox.km,
@@ -1475,7 +1475,9 @@ def test_tx_chain_accessors_and_eirp():
     assert tx.antenna == lox.ConstantAntenna(gain=46.0 * lox.dB)
     assert tx.transmitter == lox.AmplifierTransmitter(power=10.0 * lox.W)
     # EIRP = 46 + 10\u00b7log10(10) \u2212 1 = 55 dBW
-    assert (tx.eirp_at(29.0 * lox.GHz)).to_decibels() == pytest.approx(55.0, abs=1e-9)
+    assert (tx.eirp_at(29.0 * lox.GHz)).to_decibel_watts() == pytest.approx(
+        55.0, abs=1e-9
+    )
     with pytest.raises(ValueError, match="angle or direction"):
         tx.eirp_at(29.0 * lox.GHz, angle=1.0 * lox.deg, direction=[1.0, 0.0, 0.0])
 
@@ -1526,18 +1528,18 @@ def test_shared_antenna_transceiver():
         range=1000.0 * lox.km,
         rx_angle=0.0 * lox.deg,
     )
-    assert link.eirp.to_decibels() == pytest.approx(46.0 + 10.0 - 1.0, abs=1e-9)
+    assert link.eirp.to_decibel_watts() == pytest.approx(46.0 + 10.0 - 1.0, abs=1e-9)
     assert math.isfinite((rx.gt_at(29.0 * lox.GHz)).to_decibels())
 
 
 def test_eirp_model_accessors():
-    model = lox.EirpModel(KA_BAND, 55.0 * lox.dB)
+    model = lox.EirpModel(KA_BAND, 55.0 * lox.dBW)
     assert model.band == KA_BAND
-    assert model.eirp.to_decibels() == pytest.approx(55.0, abs=1e-12)
+    assert model.eirp.to_decibel_watts() == pytest.approx(55.0, abs=1e-12)
     # The pointing is ignored for lumped figures.
     assert (
         model.eirp_at(29.0 * lox.GHz, angle=10.0 * lox.deg)
-    ).to_decibels() == pytest.approx(55.0, abs=1e-12)
+    ).to_decibel_watts() == pytest.approx(55.0, abs=1e-12)
     assert "EirpModel" in repr(model)
 
 
@@ -1547,7 +1549,7 @@ def test_band_accepts_letter_band_names():
     assert gt.band.contains(29.0 * lox.GHz)
     assert not gt.band.contains(12.0 * lox.GHz)
     assert gt.band == lox.GtModel("ka", 3.0 * lox.dB).band  # case-insensitive
-    eirp = lox.EirpModel("X", 55.0 * lox.dB)
+    eirp = lox.EirpModel("X", 55.0 * lox.dBW)
     assert eirp.band.contains(8.2 * lox.GHz)
     tx = lox.TxChain(
         lox.ConstantAntenna(gain=46.0 * lox.dB),
@@ -1598,7 +1600,7 @@ def test_asset_terminals_round_trip_both_tiers():
     location = lox.EllipsoidLocation(
         "IAU_EARTH", 13.4 * lox.deg, 52.5 * lox.deg, 0.1 * lox.km
     )
-    tx_terminals = {"hga": make_tx(), "beacon": lox.EirpModel(KA_BAND, 40.0 * lox.dB)}
+    tx_terminals = {"hga": make_tx(), "beacon": lox.EirpModel(KA_BAND, 40.0 * lox.dBW)}
     rx_terminals = {"main": make_rx(), "lumped": lox.GtModel(KA_BAND, 30.0 * lox.dB)}
     gs = lox.GroundStation(
         "berlin",
@@ -1688,13 +1690,13 @@ def test_terminal_error_paths():
         )
     # Non-finite lumped figures are rejected.
     with pytest.raises(ValueError, match="EIRP"):
-        lox.EirpModel(KA_BAND, float("nan") * lox.dB)
+        lox.EirpModel(KA_BAND, float("nan") * lox.dBW)
     with pytest.raises(ValueError, match="G/T"):
         lox.GtModel(KA_BAND, float("inf") * lox.dB)
 
 
 def test_for_link_error_paths():
-    tx = lox.EirpModel(KA_BAND, 55.0 * lox.dB)
+    tx = lox.EirpModel(KA_BAND, 55.0 * lox.dBW)
     rx = lox.GtModel(KA_BAND, 3.01 * lox.dB)
     # Wrong terminal types
     with pytest.raises(ValueError, match="expected a TxChain or EirpModel"):
@@ -1725,7 +1727,7 @@ def test_out_of_band_terminal_figures_are_rejected():
     # eirp_at/gt_at enforce the same carrier-in-band check as for_link
     # instead of extrapolating the hardware figures out of band.
     with pytest.raises(ValueError, match="outside the supported range"):
-        lox.EirpModel(KA_BAND, 55.0 * lox.dB).eirp_at(2.4 * lox.GHz)
+        lox.EirpModel(KA_BAND, 55.0 * lox.dBW).eirp_at(2.4 * lox.GHz)
     with pytest.raises(ValueError, match="outside the supported range"):
         lox.GtModel(KA_BAND, 3.0 * lox.dB).gt_at(2.4 * lox.GHz)
 
@@ -1735,7 +1737,7 @@ def test_terminal_pickle_round_trips():
     assert pickle.loads(pickle.dumps(tx)) == tx
     rx = make_rx()
     assert pickle.loads(pickle.dumps(rx)) == rx
-    eirp = lox.EirpModel(KA_BAND, 55.0 * lox.dB)
+    eirp = lox.EirpModel(KA_BAND, 55.0 * lox.dBW)
     assert pickle.loads(pickle.dumps(eirp)) == eirp
     gt = lox.GtModel(KA_BAND, 3.01 * lox.dB)
     assert pickle.loads(pickle.dumps(gt)) == gt
@@ -1787,7 +1789,7 @@ def test_chain_direction_pointing_methods():
     )
     on = tx.eirp_at(29.0 * lox.GHz, direction=[1.0, 0.0, 0.0])
     off = tx.eirp_at(29.0 * lox.GHz, direction=[0.0, 0.0, 1.0])
-    assert off.to_decibels() < on.to_decibels()
+    assert off < on
 
     rx = lox.RxChain(
         antenna,
@@ -1803,9 +1805,9 @@ def test_chain_direction_pointing_methods():
 
 
 def test_model_direction_pointing_is_ignored():
-    eirp = lox.EirpModel(KA_BAND, 55.0 * lox.dB)
-    eirp_db = eirp.eirp_at(29.0 * lox.GHz, direction=[0.0, 0.0, 1.0])
-    assert eirp_db.to_decibels() == pytest.approx(55.0)
+    eirp = lox.EirpModel(KA_BAND, 55.0 * lox.dBW)
+    level = eirp.eirp_at(29.0 * lox.GHz, direction=[0.0, 0.0, 1.0])
+    assert level.to_decibel_watts() == pytest.approx(55.0)
     gt = lox.GtModel(KA_BAND, 3.0 * lox.dB)
     gt_db = gt.gt_at(29.0 * lox.GHz, direction=[0.0, 0.0, 1.0])
     assert gt_db.to_decibels() == pytest.approx(3.0)
@@ -1817,7 +1819,7 @@ def test_terminal_inequality():
     assert not (make_tx() == make_tx(gain=30.0))
     assert not (make_rx() == make_rx(gain=20.0))
     assert not (
-        lox.EirpModel(KA_BAND, 55.0 * lox.dB) == lox.EirpModel(KA_BAND, 50.0 * lox.dB)
+        lox.EirpModel(KA_BAND, 55.0 * lox.dBW) == lox.EirpModel(KA_BAND, 50.0 * lox.dBW)
     )
     assert not (
         lox.GtModel(KA_BAND, 3.0 * lox.dB) == lox.GtModel(KA_BAND, 5.0 * lox.dB)
@@ -1831,7 +1833,7 @@ def test_terminal_reprs():
 
 
 def test_spacecraft_terminals():
-    tx = lox.EirpModel(KA_BAND, 30.0 * lox.dB)
+    tx = lox.EirpModel(KA_BAND, 30.0 * lox.dBW)
     tle = """ISS (ZARYA)
 1 25544U 98067A   24170.37528350  .00016566  00000+0  30244-3 0  9996
 2 25544  51.6410 309.3890 0010444 339.5369 107.8830 15.49495945458731

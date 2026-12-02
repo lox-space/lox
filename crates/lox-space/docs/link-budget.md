@@ -133,7 +133,7 @@ import lox_space as lox
 sat = lox.Spacecraft(
     "sat-7",
     sgp4,
-    tx_terminals={"downlink": lox.EirpModel("X", 6.0 * lox.dB)},
+    tx_terminals={"downlink": lox.EirpModel("X", 6.0 * lox.dBW)},
 )
 station = lox.GroundStation(
     "Kiruna",

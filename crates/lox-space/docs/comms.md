@@ -151,7 +151,7 @@ lumped `EirpModel` and `GtModel` terminals:
 import lox_space as lox
 
 link = lox.LinkBudget(
-    lox.EirpModel("Ka", 55.0 * lox.dB),
+    lox.EirpModel("Ka", 55.0 * lox.dBW),
     lox.GtModel("Ka", 3.01 * lox.dB),
     carrier=29.0 * lox.GHz,
     range=1000.0 * lox.km,
@@ -299,7 +299,7 @@ link = lox.LinkBudget(
 )
 modulated = link.modulate(channel, modcod, design_margin=3.0 * lox.dB)
 
-print(f"EIRP:        {link.eirp.to_decibels():.2f} dBW")
+print(f"EIRP:        {link.eirp.to_decibel_watts():.2f} dBW")
 print(f"FSPL:        {link.fspl.to_decibels():.2f} dB")
 print(f"G/T:         {link.gt.to_decibels():.2f} dB/K (clear sky)")
 print(f"G/T:         {link.gt_degraded.to_decibels():.2f} dB/K (rain)")

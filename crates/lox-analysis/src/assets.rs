@@ -713,7 +713,7 @@ mod tests {
     use lox_core::coords::LonLatAlt;
     use lox_core::units::Angle;
     #[cfg(feature = "comms")]
-    use lox_core::units::literals::DecibelLiterals;
+    use lox_core::units::literals::{DecibelLiterals, PowerLevelLiterals};
     use lox_frames::Frame;
     use lox_orbits::ground::EllipsoidLocation;
     use lox_time::TimeDelta;
@@ -725,7 +725,7 @@ mod tests {
 
     #[cfg(feature = "comms")]
     fn eirp_terminal(eirp_dbw: f64) -> TxTerminal {
-        EirpModel::new(FrequencyBand::Ka, eirp_dbw.db())
+        EirpModel::new(FrequencyBand::Ka, eirp_dbw.dbw())
             .unwrap()
             .into()
     }

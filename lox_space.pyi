@@ -5229,8 +5229,8 @@ class TxChain:
         carrier: Frequency,
         angle: Angle | None = None,
         direction: list[float] | None = None,
-    ) -> Decibel:
-        """Returns the EIRP in dBW at the given carrier and pointing.
+    ) -> PowerLevel:
+        """Returns the EIRP at the given carrier and pointing.
 
         Raises ValueError when the carrier lies outside the chain's band.
         """
@@ -5304,24 +5304,24 @@ class EirpModel:
     Args:
         band: Frequency range over which the figure applies, as a
             FrequencyRange or an IEEE letter-band name like "Ka".
-        eirp: Effective isotropic radiated power as Decibel (dBW).
+        eirp: Effective isotropic radiated power as PowerLevel.
     """
-    def __new__(cls, band: FrequencyRange | str, eirp: Decibel) -> Self: ...
+    def __new__(cls, band: FrequencyRange | str, eirp: PowerLevel) -> Self: ...
     @property
     def band(self) -> FrequencyRange:
         """Frequency range over which the figure applies."""
         ...
     @property
-    def eirp(self) -> Decibel:
-        """Effective isotropic radiated power in dBW."""
+    def eirp(self) -> PowerLevel:
+        """Effective isotropic radiated power."""
         ...
     def eirp_at(
         self,
         carrier: Frequency,
         angle: Angle | None = None,
         direction: list[float] | None = None,
-    ) -> Decibel:
-        """Returns the EIRP in dBW at the given carrier; the pointing is ignored.
+    ) -> PowerLevel:
+        """Returns the EIRP at the given carrier; the pointing is ignored.
 
         Raises ValueError when the carrier lies outside the band.
         """
@@ -5427,8 +5427,8 @@ class LinkBudget:
         """Free-space path loss in dB."""
         ...
     @property
-    def eirp(self) -> Decibel:
-        """EIRP in dBW."""
+    def eirp(self) -> PowerLevel:
+        """EIRP."""
         ...
     @property
     def gt(self) -> Decibel:
@@ -5455,11 +5455,11 @@ class LinkBudget:
         """
         ...
     @property
-    def carrier_rx_power(self) -> Decibel | None:
-        """Received carrier power in dBW. ``None`` for lumped G/T receivers."""
+    def carrier_rx_power(self) -> PowerLevel | None:
+        """Received carrier power. ``None`` for lumped G/T receivers."""
         ...
-    def noise_power(self, bandwidth: Frequency) -> Decibel | None:
-        """Returns the noise power in dBW for the given bandwidth. ``None``
+    def noise_power(self, bandwidth: Frequency) -> PowerLevel | None:
+        """Returns the noise power for the given bandwidth. ``None``
         for lumped G/T receivers.
 
         Raises:
@@ -5578,12 +5578,15 @@ def freq_overlap(
     ...
 
 def power_flux_density(
-    eirp: Decibel, distance: Distance, occupied_bw: Frequency, reference_bw: Frequency
+    eirp: PowerLevel,
+    distance: Distance,
+    occupied_bw: Frequency,
+    reference_bw: Frequency,
 ) -> Decibel:
     """Computes the power flux density in dBW/m²/ref_bw.
 
     Args:
-        eirp: EIRP as Decibel.
+        eirp: EIRP as PowerLevel.
         distance: Distance.
         occupied_bw: Occupied bandwidth as Frequency.
         reference_bw: ITU reference bandwidth as Frequency.

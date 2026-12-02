@@ -6,19 +6,19 @@
 
 use std::f64::consts::PI;
 
-use lox_core::units::{Angle, Decibel, Distance, Frequency};
+use lox_core::units::{Angle, Decibel, Distance, Frequency, PowerLevel};
 use thiserror::Error;
 
 /// Computes the power flux density in dBW/m²/ref_bw.
 ///
 /// PFD = 10·log₁₀(EIRP_linear / (4π·d²) · (ref_bw / occupied_bw))
 pub fn power_flux_density(
-    eirp: Decibel,
+    eirp: PowerLevel,
     distance: Distance,
     occupied_bw: Frequency,
     reference_bw: Frequency,
 ) -> Decibel {
-    let eirp_w = eirp.to_linear();
+    let eirp_w = eirp.to_power().to_watts();
     let d_m = distance.to_meters();
     let pfd_linear =
         eirp_w / (4.0 * PI * d_m * d_m) * (reference_bw.to_hertz() / occupied_bw.to_hertz());
@@ -149,7 +149,7 @@ pub enum PfdMaskError {
 #[cfg(test)]
 mod tests {
     use lox_approx::assert_approx_eq;
-    use lox_core::units::literals::{DecibelLiterals, FrequencyLiterals};
+    use lox_core::units::literals::{DecibelLiterals, FrequencyLiterals, PowerLevelLiterals};
 
     use super::*;
 
@@ -161,7 +161,12 @@ mod tests {
     fn test_pfd_isotropic() {
         // 0 dBW EIRP, 1000 km, equal bandwidths
         // PFD = 1 / (4*pi*(1e6)^2) = 7.958e-14 → -131.0 dBW/m²
-        let pfd = power_flux_density(0.0.db(), Distance::kilometers(1000.0), 1.0.mhz(), 1.0.mhz());
+        let pfd = power_flux_density(
+            0.0.dbw(),
+            Distance::kilometers(1000.0),
+            1.0.mhz(),
+            1.0.mhz(),
+        );
         let expected = 10.0 * (1.0 / (4.0 * std::f64::consts::PI * 1e12)).log10();
         assert_approx_eq!(pfd.to_decibels(), expected, atol <= 0.01);
     }
@@ -170,13 +175,17 @@ mod tests {
     fn test_pfd_bandwidth_scaling() {
         // ref_bw < occupied_bw should reduce PFD
         let pfd_wide = power_flux_density(
-            10.0.db(),
+            10.0.dbw(),
             Distance::kilometers(500.0),
             10.0.mhz(),
             1.0.mhz(),
         );
-        let pfd_equal =
-            power_flux_density(10.0.db(), Distance::kilometers(500.0), 1.0.mhz(), 1.0.mhz());
+        let pfd_equal = power_flux_density(
+            10.0.dbw(),
+            Distance::kilometers(500.0),
+            1.0.mhz(),
+            1.0.mhz(),
+        );
         // 10 dB difference (10 MHz vs 1 MHz)
         assert_approx_eq!((pfd_equal - pfd_wide).to_decibels(), 10.0, atol <= 0.01);
     }
@@ -331,7 +340,7 @@ mod tests {
     fn test_pfd_with_high_eirp() {
         // 30 dBW EIRP, 500 km, 10 MHz occupied, 4 kHz ref
         let pfd_val = power_flux_density(
-            30.0.db(),
+            30.0.dbw(),
             Distance::kilometers(500.0),
             10.0.mhz(),
             Frequency::hertz(4e3),

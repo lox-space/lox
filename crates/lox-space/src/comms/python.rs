@@ -33,7 +33,8 @@ use lox_comms::{
 use lox_core::units::{Angle, Decibel};
 
 use crate::units::python::{
-    PyAngle, PyDataRate, PyDecibel, PyDistance, PyFrequency, PyPower, PyTemperature, repr_f64,
+    PyAngle, PyDataRate, PyDecibel, PyDistance, PyFrequency, PyPower, PyPowerLevel, PyTemperature,
+    repr_f64,
 };
 
 // --- Modulation ---
@@ -1562,10 +1563,10 @@ impl PyLinkBudget {
         PyDecibel(self.0.fspl)
     }
 
-    /// EIRP in dBW.
+    /// EIRP.
     #[getter]
-    fn eirp(&self) -> PyDecibel {
-        PyDecibel(self.0.eirp)
+    fn eirp(&self) -> PyPowerLevel {
+        PyPowerLevel(self.0.eirp)
     }
 
     /// Receiver G/T in dB/K under clear-sky conditions.
@@ -1613,17 +1614,17 @@ impl PyLinkBudget {
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
-    /// Received carrier power in dBW. ``None`` for lumped G/T receivers.
+    /// Received carrier power. ``None`` for lumped G/T receivers.
     #[getter]
-    fn carrier_rx_power(&self) -> Option<PyDecibel> {
-        self.0.carrier_rx_power.map(PyDecibel)
+    fn carrier_rx_power(&self) -> Option<PyPowerLevel> {
+        self.0.carrier_rx_power.map(PyPowerLevel)
     }
 
-    /// Returns the noise power in dBW for the given bandwidth. ``None`` for
+    /// Returns the noise power for the given bandwidth. ``None`` for
     /// lumped G/T receivers.
-    fn noise_power(&self, bandwidth: PyFrequency) -> PyResult<Option<PyDecibel>> {
+    fn noise_power(&self, bandwidth: PyFrequency) -> PyResult<Option<PyPowerLevel>> {
         match self.0.noise_power(bandwidth.0) {
-            Ok(power) => Ok(Some(PyDecibel(power))),
+            Ok(power) => Ok(Some(PyPowerLevel(power))),
             Err(LinkBudgetError::AbsolutePowerUnavailable) => Ok(None),
             Err(e) => Err(PyValueError::new_err(e.to_string())),
         }
@@ -1639,7 +1640,7 @@ impl PyLinkBudget {
         format!(
             "LinkBudget(c_n0={:.2} dB·Hz, eirp={:.2} dBW, gt={:.2} dB/K)",
             self.0.c_n0.to_decibels(),
-            self.0.eirp.to_decibels(),
+            self.0.eirp.to_decibel_watts(),
             self.0.gt.to_decibels(),
         )
     }
@@ -1849,7 +1850,7 @@ pub fn freq_overlap(
 /// Computes the power flux density in dBW/m²/ref_bw.
 ///
 /// Args:
-///     eirp: EIRP as Decibel.
+///     eirp: EIRP as PowerLevel.
 ///     distance: Distance.
 ///     occupied_bw: Occupied bandwidth as Frequency.
 ///     reference_bw: ITU reference bandwidth as Frequency.
@@ -1858,7 +1859,7 @@ pub fn freq_overlap(
 ///     PFD as Decibel.
 #[pyfunction]
 pub fn power_flux_density(
-    eirp: PyDecibel,
+    eirp: PyPowerLevel,
     distance: PyDistance,
     occupied_bw: PyFrequency,
     reference_bw: PyFrequency,
@@ -2191,7 +2192,7 @@ impl PyTxChain {
         PyDecibel(self.0.feed_loss())
     }
 
-    /// Returns the EIRP in dBW at the given carrier and pointing.
+    /// Returns the EIRP at the given carrier and pointing.
     ///
     /// Pointing is given as an off-boresight angle or a line-of-sight
     /// direction vector; omitting both assumes boresight. Raises ValueError
@@ -2202,11 +2203,11 @@ impl PyTxChain {
         carrier: PyFrequency,
         angle: Option<PyAngle>,
         direction: Option<[f64; 3]>,
-    ) -> PyResult<PyDecibel> {
+    ) -> PyResult<PyPowerLevel> {
         let pointing = build_pointing(angle, direction, "")?;
         self.0
             .eirp_at(carrier.0, pointing)
-            .map(PyDecibel)
+            .map(PyPowerLevel)
             .map_err(|err| PyValueError::new_err(err.to_string()))
     }
 
@@ -2377,7 +2378,7 @@ impl PyRxChain {
 /// Args:
 ///     band: Frequency range over which the figure applies, as a
 ///         FrequencyRange or an IEEE letter-band name like "Ka".
-///     eirp: Effective isotropic radiated power as Decibel (dBW).
+///     eirp: Effective isotropic radiated power as PowerLevel.
 #[pyclass(name = "EirpModel", module = "lox_space", frozen, from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyEirpModel(pub EirpModel);
@@ -2385,7 +2386,7 @@ pub struct PyEirpModel(pub EirpModel);
 #[pymethods]
 impl PyEirpModel {
     #[new]
-    fn new(band: &Bound<'_, PyAny>, eirp: PyDecibel) -> PyResult<Self> {
+    fn new(band: &Bound<'_, PyAny>, eirp: PyPowerLevel) -> PyResult<Self> {
         EirpModel::new(build_band(band)?, eirp.0)
             .map(Self)
             .map_err(|err| PyValueError::new_err(err.to_string()))
@@ -2397,13 +2398,13 @@ impl PyEirpModel {
         PyFrequencyRange(Eirp::band(&self.0))
     }
 
-    /// Effective isotropic radiated power in dBW.
+    /// Effective isotropic radiated power.
     #[getter]
-    fn eirp(&self) -> PyDecibel {
-        PyDecibel(self.0.eirp())
+    fn eirp(&self) -> PyPowerLevel {
+        PyPowerLevel(self.0.eirp())
     }
 
-    /// Returns the EIRP in dBW at the given carrier; the pointing is ignored.
+    /// Returns the EIRP at the given carrier; the pointing is ignored.
     ///
     /// Raises ValueError when the carrier lies outside the band.
     #[pyo3(signature = (carrier, angle=None, direction=None))]
@@ -2412,11 +2413,11 @@ impl PyEirpModel {
         carrier: PyFrequency,
         angle: Option<PyAngle>,
         direction: Option<[f64; 3]>,
-    ) -> PyResult<PyDecibel> {
+    ) -> PyResult<PyPowerLevel> {
         let pointing = build_pointing(angle, direction, "")?;
         self.0
             .eirp_at(carrier.0, pointing)
-            .map(PyDecibel)
+            .map(PyPowerLevel)
             .map_err(|err| PyValueError::new_err(err.to_string()))
     }
 
@@ -2424,10 +2425,10 @@ impl PyEirpModel {
         Eirp::band(&self.0) == Eirp::band(&other.0) && self.0.eirp() == other.0.eirp()
     }
 
-    fn __getnewargs__(&self) -> (PyFrequencyRange, PyDecibel) {
+    fn __getnewargs__(&self) -> (PyFrequencyRange, PyPowerLevel) {
         (
             PyFrequencyRange(Eirp::band(&self.0)),
-            PyDecibel(self.0.eirp()),
+            PyPowerLevel(self.0.eirp()),
         )
     }
 
@@ -2435,7 +2436,7 @@ impl PyEirpModel {
         format!(
             "EirpModel(band={}, eirp={})",
             PyFrequencyRange(Eirp::band(&self.0)).__repr__(),
-            PyDecibel(self.0.eirp()).__repr__(),
+            PyPowerLevel(self.0.eirp()).__repr__(),
         )
     }
 }

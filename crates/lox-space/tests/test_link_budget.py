@@ -48,7 +48,7 @@ def space_assets(oneweb_subset):
         lox.Spacecraft(
             name,
             sgp4,
-            tx_terminals={"downlink": lox.EirpModel(X_BAND, 6.0 * lox.dB)},
+            tx_terminals={"downlink": lox.EirpModel(X_BAND, 6.0 * lox.dBW)},
         )
         for name, sgp4 in oneweb_subset.items()
     ]
