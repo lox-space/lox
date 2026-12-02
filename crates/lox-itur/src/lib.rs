@@ -167,7 +167,7 @@ impl ItuProvider {
         // Gaseous attenuation (P.676 approximate method)
         let p_hpa = p835::standard_pressure(Distance::kilometers(hs_km)).to_hectopascals();
         let t_k = self.surface_mean_temperature(lat, lon)?.to_kelvin();
-        let rho = self.surface_water_vapour_density(lat, lon, p.max(0.1))?;
+        let rho = self.surface_water_vapour_density_g_per_m3(lat, lon, p.max(0.1))?;
         let (a_o, a_w) = p676::gaseous_attenuation_slant_path_raw(f_ghz, el_deg, p_hpa, rho, t_k);
         let a_gas = a_o + a_w;
 
@@ -185,7 +185,9 @@ impl ItuProvider {
             .to_decibels();
 
         // Cloud attenuation (P.840)
-        let a_cloud = self.cloud_attenuation(lat, lon, elevation, frequency, p.max(0.1))?;
+        let a_cloud = self
+            .cloud_attenuation(lat, lon, elevation, frequency, p.max(0.1))?
+            .to_decibels();
 
         // Scintillation (P.618 + P.453 for N_wet)
         let a_scint = self
@@ -326,7 +328,7 @@ mod tests {
         let p_hpa = p835::standard_pressure(hs).to_hectopascals();
         let t_k = p.surface_mean_temperature(lat, lon).unwrap().to_kelvin();
         let rho = p
-            .surface_water_vapour_density(lat, lon, exceedance)
+            .surface_water_vapour_density_g_per_m3(lat, lon, exceedance)
             .unwrap();
         let (a_o, a_w) = p676::gaseous_attenuation_slant_path_raw(
             frequency.to_gigahertz(),
@@ -342,7 +344,8 @@ mod tests {
             .to_decibels();
         let a_cloud = p
             .cloud_attenuation(lat, lon, elevation, frequency, exceedance)
-            .unwrap();
+            .unwrap()
+            .to_decibels();
         let a_scint = p
             .scintillation_attenuation(
                 frequency, elevation, exceedance, diameter, 0.5, None, lat, lon,

@@ -364,7 +364,7 @@ impl ItuProvider {
     }
 
     /// Surface water vapour density [g/m³] exceeded for `p`% of the average year (P.836-6).
-    pub fn surface_water_vapour_density(
+    pub fn surface_water_vapour_density_g_per_m3(
         &self,
         lat: lox_core::units::Angle,
         lon: lox_core::units::Angle,
@@ -374,7 +374,7 @@ impl ItuProvider {
     }
 
     /// Total columnar water vapour content [kg/m²] exceeded for `p`% (P.836-6).
-    pub fn total_water_vapour_content(
+    pub fn total_water_vapour_content_kg_per_m2(
         &self,
         lat: lox_core::units::Angle,
         lon: lox_core::units::Angle,
@@ -418,7 +418,7 @@ impl ItuProvider {
     }
 
     /// Total columnar content of reduced cloud liquid water [kg/m²] exceeded for `p`% (P.840).
-    pub fn columnar_content_reduced_liquid(
+    pub fn columnar_content_reduced_liquid_kg_per_m2(
         &self,
         lat: lox_core::units::Angle,
         lon: lox_core::units::Angle,
@@ -427,7 +427,7 @@ impl ItuProvider {
         self.interpolate_prob_18(LRED_840, lat.to_degrees(), lon.to_degrees(), p)
     }
 
-    /// Cloud attenuation in dB on a slant path (P.840-9).
+    /// Cloud attenuation on a slant path (P.840-9).
     pub fn cloud_attenuation(
         &self,
         lat: lox_core::units::Angle,
@@ -435,11 +435,11 @@ impl ItuProvider {
         elevation: lox_core::units::Angle,
         frequency: lox_core::units::Frequency,
         p: f64,
-    ) -> Result<f64, ItuProviderError> {
-        let lred = self.columnar_content_reduced_liquid(lat, lon, p)?;
-        let kl = crate::p840::cloud_liquid_mass_absorption_coefficient(frequency.to_gigahertz());
+    ) -> Result<lox_core::units::Decibel, ItuProviderError> {
+        let lred = self.columnar_content_reduced_liquid_kg_per_m2(lat, lon, p)?;
+        let kl = crate::p840::cloud_liquid_mass_absorption_coefficient(frequency);
         let sin_el = elevation.to_degrees().max(5.0).to_radians().sin();
-        Ok(lred * kl / sin_el)
+        Ok(lox_core::units::Decibel::decibels(lred * kl / sin_el))
     }
 
     /// Log-normal approximation coefficients (m, σ, P_clw) for cloud attenuation (P.840).
@@ -457,7 +457,7 @@ impl ItuProvider {
     }
 
     /// Rainfall rate exceeded 0.01% of the year [mm/h] (P.837).
-    pub fn rainfall_rate_r001(
+    pub fn rainfall_rate_r001_mm_per_hour(
         &self,
         lat: lox_core::units::Angle,
         lon: lox_core::units::Angle,
@@ -466,7 +466,7 @@ impl ItuProvider {
         Ok(g.bilinear(lat.to_degrees(), lon.to_degrees()))
     }
 
-    /// Per-month (r, p0) parameters used by both rainfall_probability and rainfall_rate.
+    /// Per-month (r, p0) parameters used by both rainfall_probability and rainfall_rate_mm_per_hour.
     fn monthly_rain_params(
         &self,
         lat: lox_core::units::Angle,
@@ -496,14 +496,14 @@ impl ItuProvider {
     }
 
     /// Rainfall rate exceeded for `p`% [mm/h] (P.837).
-    pub fn rainfall_rate(
+    pub fn rainfall_rate_mm_per_hour(
         &self,
         lat: lox_core::units::Angle,
         lon: lox_core::units::Angle,
         p: f64,
     ) -> Result<f64, ItuProviderError> {
         if (p - 0.01).abs() < 1e-10 {
-            return self.rainfall_rate_r001(lat, lon);
+            return self.rainfall_rate_r001_mm_per_hour(lat, lon);
         }
         let (r, p0) = self.monthly_rain_params(lat, lon)?;
         Ok(crate::p837::bisect_rainfall_rate(&r, &p0, p))
@@ -530,7 +530,7 @@ impl ItuProvider {
             None => self.topographic_altitude(lat, lon)?.to_kilometers(),
         };
         let hr_km = self.rain_height(lat, lon)?.to_kilometers();
-        let r001 = self.rainfall_rate_r001(lat, lon)?;
+        let r001 = self.rainfall_rate_r001_mm_per_hour(lat, lon)?;
         let a = crate::p618::rain_attenuation_core(
             lat_deg, f_ghz, el_deg, p, tau_deg, hs_km, hr_km, r001,
         );

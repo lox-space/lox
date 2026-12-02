@@ -6,9 +6,9 @@
 //! ITU-R P.837-7: Characteristics of precipitation for propagation modelling.
 //!
 //! Rainfall rate (mm/h) and rainfall probability are grid-based; they are served
-//! by [`crate::ItuProvider::rainfall_rate_r001`],
+//! by [`crate::ItuProvider::rainfall_rate_r001_mm_per_hour`],
 //! [`crate::ItuProvider::rainfall_probability`], and
-//! [`crate::ItuProvider::rainfall_rate`]. The grid-free cores below are shared
+//! [`crate::ItuProvider::rainfall_rate_mm_per_hour`]. The grid-free cores below are shared
 //! between the provider methods and the unit tests.
 
 use std::f64::consts::FRAC_1_SQRT_2;
@@ -116,7 +116,7 @@ mod tests {
     fn test_rainfall_rate_r001_madrid() {
         let p = provider();
         let r = p
-            .rainfall_rate_r001(Angle::degrees(40.4), Angle::degrees(-3.7))
+            .rainfall_rate_r001_mm_per_hour(Angle::degrees(40.4), Angle::degrees(-3.7))
             .unwrap();
         assert!(r > 5.0 && r < 80.0, "R001 Madrid = {r}");
     }
@@ -126,8 +126,8 @@ mod tests {
         let p = provider();
         let lat = Angle::degrees(40.4);
         let lon = Angle::degrees(-3.7);
-        let r001 = p.rainfall_rate_r001(lat, lon).unwrap();
-        let r = p.rainfall_rate(lat, lon, 0.01).unwrap();
+        let r001 = p.rainfall_rate_r001_mm_per_hour(lat, lon).unwrap();
+        let r = p.rainfall_rate_mm_per_hour(lat, lon, 0.01).unwrap();
         assert!((r - r001).abs() < 1e-6, "r001={r001}, rate(0.01)={r}");
     }
 
@@ -135,7 +135,7 @@ mod tests {
     fn test_rainfall_rate_other_probability() {
         let p = provider();
         let r = p
-            .rainfall_rate(Angle::degrees(40.4), Angle::degrees(-3.7), 0.1)
+            .rainfall_rate_mm_per_hour(Angle::degrees(40.4), Angle::degrees(-3.7), 0.1)
             .unwrap();
         assert!(r > 0.0, "rainfall rate at 0.1% should be > 0");
     }

@@ -119,18 +119,18 @@ pub(crate) fn rain_specific_attenuation_coefficients_raw(
 ///
 /// # Arguments
 ///
-/// * `rain_rate` — Rainfall rate R in mm/h
+/// * `rain_rate_mm_per_hour` — Rainfall rate R in mm/h
 /// * `frequency` — Frequency
 /// * `elevation` — Elevation angle
 /// * `polarisation_tilt` — Polarisation tilt angle (45° for circular polarisation)
-pub fn rain_specific_attenuation(
-    rain_rate: f64,
+pub fn rain_specific_attenuation_db_per_km(
+    rain_rate_mm_per_hour: f64,
     frequency: Frequency,
     elevation: Angle,
     polarisation_tilt: Angle,
 ) -> f64 {
     rain_specific_attenuation_raw(
-        rain_rate,
+        rain_rate_mm_per_hour,
         frequency.to_gigahertz(),
         elevation.to_degrees(),
         polarisation_tilt.to_degrees(),
@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn test_unitful_api() {
-        let a = rain_specific_attenuation(
+        let a = rain_specific_attenuation_db_per_km(
             25.0,
             Frequency::gigahertz(14.25),
             Angle::degrees(30.0),
