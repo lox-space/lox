@@ -108,13 +108,18 @@ const WATER_VAPOUR_LINES: &[(f64, f64, f64, f64, f64, f64, f64)] = &[
 ///
 /// * `frequency` — Frequency
 /// * `pressure` — Dry air pressure
-/// * `rho` — Water vapour density in g/m³
+/// * `rho_g_per_m3` — Water vapour density in g/m³
 /// * `temperature` — Temperature
-pub fn gamma0(frequency: Frequency, pressure: Pressure, rho: f64, temperature: Temperature) -> f64 {
+pub fn gamma0(
+    frequency: Frequency,
+    pressure: Pressure,
+    rho_g_per_m3: f64,
+    temperature: Temperature,
+) -> f64 {
     gamma0_raw(
         frequency.to_gigahertz(),
         pressure.to_hectopascals(),
-        rho,
+        rho_g_per_m3,
         temperature.to_kelvin(),
     )
 }
@@ -163,13 +168,18 @@ pub(crate) fn gamma0_raw(f_ghz: f64, p_hpa: f64, rho: f64, t_k: f64) -> f64 {
 ///
 /// * `frequency` — Frequency
 /// * `pressure` — Dry air pressure
-/// * `rho` — Water vapour density in g/m³
+/// * `rho_g_per_m3` — Water vapour density in g/m³
 /// * `temperature` — Temperature
-pub fn gammaw(frequency: Frequency, pressure: Pressure, rho: f64, temperature: Temperature) -> f64 {
+pub fn gammaw(
+    frequency: Frequency,
+    pressure: Pressure,
+    rho_g_per_m3: f64,
+    temperature: Temperature,
+) -> f64 {
     gammaw_raw(
         frequency.to_gigahertz(),
         pressure.to_hectopascals(),
-        rho,
+        rho_g_per_m3,
         temperature.to_kelvin(),
     )
 }
@@ -207,18 +217,18 @@ pub(crate) fn gammaw_raw(f_ghz: f64, p_hpa: f64, rho: f64, t_k: f64) -> f64 {
 ///
 /// * `frequency` — Frequency
 /// * `pressure` — Pressure
-/// * `rho` — Water vapour density in g/m³
+/// * `rho_g_per_m3` — Water vapour density in g/m³
 /// * `temperature` — Temperature
 pub fn equivalent_heights(
     frequency: Frequency,
     pressure: Pressure,
-    rho: f64,
+    rho_g_per_m3: f64,
     temperature: Temperature,
 ) -> (Distance, Distance) {
     let (h0, hw) = equivalent_heights_raw(
         frequency.to_gigahertz(),
         pressure.to_hectopascals(),
-        rho,
+        rho_g_per_m3,
         temperature.to_kelvin(),
     );
     (Distance::kilometers(h0), Distance::kilometers(hw))
@@ -300,20 +310,20 @@ fn interp_h0_coeff(f_ghz: f64, select: impl Fn(&(f64, f64, f64, f64, f64)) -> f6
 /// * `frequency` — Frequency
 /// * `elevation` — Elevation angle
 /// * `pressure` — Surface pressure
-/// * `rho` — Surface water vapour density in g/m³
+/// * `rho_g_per_m3` — Surface water vapour density in g/m³
 /// * `temperature` — Surface temperature
 pub fn gaseous_attenuation_slant_path(
     frequency: Frequency,
     elevation: Angle,
     pressure: Pressure,
-    rho: f64,
+    rho_g_per_m3: f64,
     temperature: Temperature,
 ) -> (Decibel, Decibel) {
     let (a_o, a_w) = gaseous_attenuation_slant_path_raw(
         frequency.to_gigahertz(),
         elevation.to_degrees().max(5.0),
         pressure.to_hectopascals(),
-        rho,
+        rho_g_per_m3,
         temperature.to_kelvin(),
     );
     (Decibel::decibels(a_o), Decibel::decibels(a_w))

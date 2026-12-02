@@ -15,7 +15,7 @@ use crate::units::python::{
     PyAngle, PyDecibel, PyDistance, PyFrequency, PyPressure, PyTemperature,
 };
 
-use lox_core::units::{Angle, Decibel};
+use lox_core::units::Angle;
 use lox_itur::ItuProvider;
 
 use crate::comms::python::{PyElevationProfile, PyPropagationLosses, PySitePropagation};
@@ -92,7 +92,7 @@ impl PyItuProvider {
         probability: f64,
     ) -> PyResult<f64> {
         self.0
-            .rainfall_rate(lat.0, lon.0, probability)
+            .rainfall_rate_mm_per_hour(lat.0, lon.0, probability)
             .map_err(|e| PyRuntimeError::new_err(e.to_string()))
     }
 
@@ -162,7 +162,7 @@ impl PyItuProvider {
             .0
             .cloud_attenuation(lat.0, lon.0, elevation.0, frequency.0, probability)
             .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
-        Ok(PyDecibel(Decibel::decibels(v)))
+        Ok(PyDecibel(v))
     }
 
     /// Computes tropospheric scintillation fade depth exceeded for a given
@@ -405,7 +405,12 @@ pub fn rain_specific_attenuation_db_per_km(
     let tau = polarisation_tilt
         .map(|a| a.0)
         .unwrap_or(Angle::degrees(45.0));
-    lox_itur::p838::rain_specific_attenuation(rain_rate_mm_per_hour, frequency.0, elevation.0, tau)
+    lox_itur::p838::rain_specific_attenuation_db_per_km(
+        rain_rate_mm_per_hour,
+        frequency.0,
+        elevation.0,
+        tau,
+    )
 }
 
 /// Registers the pure-formula ITU-R functions with the Python module.

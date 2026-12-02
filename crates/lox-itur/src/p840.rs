@@ -7,19 +7,21 @@
 //!
 //! The dielectric model below is pure formula; the gridded reduced cloud liquid
 //! water content, cloud attenuation, and log-normal coefficients are served by
-//! [`crate::ItuProvider::columnar_content_reduced_liquid`],
+//! [`crate::ItuProvider::columnar_content_reduced_liquid_kg_per_m2`],
 //! [`crate::ItuProvider::cloud_attenuation`], and
 //! [`crate::ItuProvider::lognormal_approximation_coefficient`].
+
+use lox_core::units::{Frequency, Temperature};
 
 /// Computes the specific cloud attenuation coefficient K_l ((dB/km)/(g/m³))
 /// using the double-Debye dielectric model (P.840-8 Eq. 2–11).
 ///
 /// # Arguments
 ///
-/// * `f_ghz` — Frequency in GHz
-/// * `t_celsius` — Temperature in °C (typically 0°C for clouds)
-pub fn specific_attenuation_coefficient(f_ghz: f64, t_celsius: f64) -> f64 {
-    let theta = 300.0 / (t_celsius + 273.15);
+/// * `frequency` — Frequency
+/// * `temperature` — Temperature (typically 0°C for clouds)
+pub fn specific_attenuation_coefficient(frequency: Frequency, temperature: Temperature) -> f64 {
+    let theta = 300.0 / temperature.to_kelvin();
 
     // Debye permittivity model parameters (P.840-8 Eqs. 6–11)
     let epsilon0 = 77.66 + 103.3 * (theta - 1.0);
@@ -29,7 +31,7 @@ pub fn specific_attenuation_coefficient(f_ghz: f64, t_celsius: f64) -> f64 {
     let f_p = 20.20 - 146.0 * (theta - 1.0) + 316.0 * (theta - 1.0).powi(2);
     let f_s = 39.8 * f_p;
 
-    let f = f_ghz;
+    let f = frequency.to_gigahertz();
 
     // Real and imaginary parts of permittivity (Eqs. 4–5)
     let _eps_real = (epsilon0 - epsilon1) / (1.0 + (f / f_p).powi(2))
@@ -50,9 +52,9 @@ pub fn specific_attenuation_coefficient(f_ghz: f64, t_celsius: f64) -> f64 {
 /// per P.840-9 Eq. 12.
 ///
 /// This applies a Gaussian correction to the double-Debye Kl evaluated at T=273.75 K.
-pub fn cloud_liquid_mass_absorption_coefficient(f_ghz: f64) -> f64 {
-    let t_ref = 273.75 - 273.15; // 0.60 °C
-    let kl = specific_attenuation_coefficient(f_ghz, t_ref);
+pub fn cloud_liquid_mass_absorption_coefficient(frequency: Frequency) -> f64 {
+    let kl = specific_attenuation_coefficient(frequency, Temperature::kelvin(273.75));
+    let f_ghz = frequency.to_gigahertz();
 
     const A1: f64 = 0.1522;
     const A2: f64 = 11.51;
@@ -87,15 +89,18 @@ mod tests {
     #[test]
     fn test_specific_attenuation_at_10ghz() {
         // K_l at 10 GHz, 0°C should be about 0.05 (dB/km)/(g/m³)
-        let kl = specific_attenuation_coefficient(10.0, 0.0);
+        let kl = specific_attenuation_coefficient(
+            Frequency::gigahertz(10.0),
+            Temperature::kelvin(273.15),
+        );
         assert!(kl > 0.01 && kl < 0.2, "K_l at 10 GHz = {}", kl);
     }
 
     #[test]
     fn test_cloud_liquid_mass_absorption_coefficient() {
-        let kl = cloud_liquid_mass_absorption_coefficient(10.0);
+        let kl = cloud_liquid_mass_absorption_coefficient(Frequency::gigahertz(10.0));
         assert!(kl > 0.0, "KL at 10 GHz = {kl}");
-        let kl_30 = cloud_liquid_mass_absorption_coefficient(30.0);
+        let kl_30 = cloud_liquid_mass_absorption_coefficient(Frequency::gigahertz(30.0));
         assert!(kl_30 > kl, "KL should increase with frequency");
     }
 
@@ -105,7 +110,11 @@ mod tests {
         use lox_core::units::Angle;
         let p = provider();
         let lred = p
-            .columnar_content_reduced_liquid(Angle::degrees(40.4), Angle::degrees(-3.7), 1.0)
+            .columnar_content_reduced_liquid_kg_per_m2(
+                Angle::degrees(40.4),
+                Angle::degrees(-3.7),
+                1.0,
+            )
             .unwrap();
         assert!(lred >= 0.0, "Lred = {lred}");
     }
@@ -113,7 +122,7 @@ mod tests {
     #[test]
     fn test_cloud_attenuation_positive() {
         use crate::provider::test_fixture::provider;
-        use lox_core::units::{Angle, Frequency};
+        use lox_core::units::{Angle, Decibel};
         let p = provider();
         let a = p
             .cloud_attenuation(
@@ -124,7 +133,7 @@ mod tests {
                 1.0,
             )
             .unwrap();
-        assert!(a >= 0.0, "cloud attenuation = {a}");
+        assert!(a >= Decibel::ZERO, "cloud attenuation = {a}");
     }
 
     #[test]
@@ -140,8 +149,14 @@ mod tests {
 
     #[test]
     fn test_specific_attenuation_increases_with_frequency() {
-        let kl_10 = specific_attenuation_coefficient(10.0, 0.0);
-        let kl_30 = specific_attenuation_coefficient(30.0, 0.0);
+        let kl_10 = specific_attenuation_coefficient(
+            Frequency::gigahertz(10.0),
+            Temperature::kelvin(273.15),
+        );
+        let kl_30 = specific_attenuation_coefficient(
+            Frequency::gigahertz(30.0),
+            Temperature::kelvin(273.15),
+        );
         assert!(
             kl_30 > kl_10,
             "K_l should increase with frequency: {} vs {}",

@@ -84,8 +84,12 @@ pub(crate) fn standard_pressure_raw(h_km: f64) -> f64 {
 }
 
 /// Standard atmosphere water vapour density (g/m³) at height h.
-pub fn standard_water_vapour_density(h: Distance, h_0: f64, rho_0: f64) -> f64 {
-    standard_water_vapour_density_raw(h.to_kilometers(), h_0, rho_0)
+pub fn standard_water_vapour_density_g_per_m3(
+    h: Distance,
+    h_0: Distance,
+    rho_0_g_per_m3: f64,
+) -> f64 {
+    standard_water_vapour_density_raw(h.to_kilometers(), h_0.to_kilometers(), rho_0_g_per_m3)
 }
 
 fn standard_water_vapour_density_raw(h_km: f64, h_0: f64, rho_0: f64) -> f64 {
@@ -93,9 +97,9 @@ fn standard_water_vapour_density_raw(h_km: f64, h_0: f64, rho_0: f64) -> f64 {
 }
 
 /// Standard atmosphere water vapour pressure (hPa) at height h.
-pub fn standard_water_vapour_pressure(h: Distance, h_0: f64, rho_0: f64) -> Pressure {
+pub fn standard_water_vapour_pressure(h: Distance, h_0: Distance, rho_0_g_per_m3: f64) -> Pressure {
     let h_km = h.to_kilometers();
-    let rho_h = standard_water_vapour_density_raw(h_km, h_0, rho_0);
+    let rho_h = standard_water_vapour_density_raw(h_km, h_0.to_kilometers(), rho_0_g_per_m3);
     let t_h = standard_temperature_raw(h_km);
     Pressure::hectopascals(rho_h * t_h / 216.7)
 }
@@ -336,7 +340,7 @@ fn pressure_raw(lat_deg: f64, h_km: f64, season: Season) -> f64 {
 }
 
 /// Water vapour density (g/m³) at a given height, latitude, and season.
-pub fn water_vapour_density(lat: Angle, h: Distance, season: Season) -> f64 {
+pub fn water_vapour_density_g_per_m3(lat: Angle, h: Distance, season: Season) -> f64 {
     water_vapour_density_raw(lat.to_degrees(), h.to_kilometers(), season)
 }
 
@@ -392,8 +396,16 @@ mod tests {
 
     #[test]
     fn test_water_vapour_decreases_with_height() {
-        let rho0 = standard_water_vapour_density(Distance::kilometers(0.0), 2.0, 7.5);
-        let rho5 = standard_water_vapour_density(Distance::kilometers(5.0), 2.0, 7.5);
+        let rho0 = standard_water_vapour_density_g_per_m3(
+            Distance::kilometers(0.0),
+            Distance::kilometers(2.0),
+            7.5,
+        );
+        let rho5 = standard_water_vapour_density_g_per_m3(
+            Distance::kilometers(5.0),
+            Distance::kilometers(2.0),
+            7.5,
+        );
         assert_approx_eq!(rho0, 7.5, atol <= 1e-10);
         assert!(rho5 < rho0);
     }
@@ -549,7 +561,11 @@ mod tests {
 
     #[test]
     fn test_standard_water_vapour_pressure() {
-        let e = standard_water_vapour_pressure(Distance::kilometers(0.0), 2.0, 7.5);
+        let e = standard_water_vapour_pressure(
+            Distance::kilometers(0.0),
+            Distance::kilometers(2.0),
+            7.5,
+        );
         assert!(e > Pressure::ZERO);
     }
 
@@ -657,27 +673,27 @@ mod tests {
 
     #[test]
     fn test_water_vapour_dispatchers() {
-        let w_low = water_vapour_density(
+        let w_low = water_vapour_density_g_per_m3(
             Angle::degrees(10.0),
             Distance::kilometers(0.0),
             Season::Summer,
         );
-        let w_mid_s = water_vapour_density(
+        let w_mid_s = water_vapour_density_g_per_m3(
             Angle::degrees(35.0),
             Distance::kilometers(0.0),
             Season::Summer,
         );
-        let w_mid_w = water_vapour_density(
+        let w_mid_w = water_vapour_density_g_per_m3(
             Angle::degrees(35.0),
             Distance::kilometers(0.0),
             Season::Winter,
         );
-        let w_high_s = water_vapour_density(
+        let w_high_s = water_vapour_density_g_per_m3(
             Angle::degrees(60.0),
             Distance::kilometers(0.0),
             Season::Summer,
         );
-        let w_high_w = water_vapour_density(
+        let w_high_w = water_vapour_density_g_per_m3(
             Angle::degrees(60.0),
             Distance::kilometers(0.0),
             Season::Winter,

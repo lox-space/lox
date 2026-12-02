@@ -6,8 +6,8 @@
 //! ITU-R P.836-6: Water vapour: surface density and total columnar content.
 //!
 //! Both quantities are grid-based; they are served by
-//! [`crate::ItuProvider::surface_water_vapour_density`] and
-//! [`crate::ItuProvider::total_water_vapour_content`].
+//! [`crate::ItuProvider::surface_water_vapour_density_g_per_m3`] and
+//! [`crate::ItuProvider::total_water_vapour_content_kg_per_m2`].
 
 #[cfg(test)]
 mod tests {
@@ -22,7 +22,9 @@ mod tests {
     fn test_surface_water_vapour_density_exact_prob() {
         let p = provider();
         let (lat, lon) = madrid();
-        let rho = p.surface_water_vapour_density(lat, lon, 1.0).unwrap();
+        let rho = p
+            .surface_water_vapour_density_g_per_m3(lat, lon, 1.0)
+            .unwrap();
         assert!(rho > 0.0, "rho at 1% = {rho}");
     }
 
@@ -30,9 +32,15 @@ mod tests {
     fn test_surface_water_vapour_density_interpolated_prob() {
         let p = provider();
         let (lat, lon) = madrid();
-        let rho = p.surface_water_vapour_density(lat, lon, 1.5).unwrap();
-        let rho_lo = p.surface_water_vapour_density(lat, lon, 1.0).unwrap();
-        let rho_hi = p.surface_water_vapour_density(lat, lon, 2.0).unwrap();
+        let rho = p
+            .surface_water_vapour_density_g_per_m3(lat, lon, 1.5)
+            .unwrap();
+        let rho_lo = p
+            .surface_water_vapour_density_g_per_m3(lat, lon, 1.0)
+            .unwrap();
+        let rho_hi = p
+            .surface_water_vapour_density_g_per_m3(lat, lon, 2.0)
+            .unwrap();
         assert!(rho >= rho_lo.min(rho_hi) && rho <= rho_lo.max(rho_hi));
     }
 
@@ -40,7 +48,9 @@ mod tests {
     fn test_surface_water_vapour_density_below_range() {
         let p = provider();
         let (lat, lon) = madrid();
-        let rho = p.surface_water_vapour_density(lat, lon, 0.05).unwrap();
+        let rho = p
+            .surface_water_vapour_density_g_per_m3(lat, lon, 0.05)
+            .unwrap();
         assert!(rho > 0.0);
     }
 
@@ -48,7 +58,9 @@ mod tests {
     fn test_total_water_vapour_content() {
         let p = provider();
         let (lat, lon) = madrid();
-        let v = p.total_water_vapour_content(lat, lon, 50.0).unwrap();
+        let v = p
+            .total_water_vapour_content_kg_per_m2(lat, lon, 50.0)
+            .unwrap();
         assert!(v > 0.0, "V at 50% = {v}");
     }
 }
