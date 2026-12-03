@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-alpha.19](https://github.com/lox-space/lox/compare/lox-comms-v0.1.0-alpha.18...lox-comms-v0.1.0-alpha.19) - 2026-12-03
+
+### Other
+
+- *(lox-comms)* [**breaking**] type absolute power levels as PowerLevel
+- *(lox-comms)* [**breaking**] type pattern areas and range and loss errors as units
+
 ## [0.1.0-alpha.18](https://github.com/lox-space/lox/compare/lox-comms-v0.1.0-alpha.17...lox-comms-v0.1.0-alpha.18) - 2026-11-24
 
 ### Added
