@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-alpha.30](https://github.com/lox-space/lox/compare/lox-time-v0.1.0-alpha.29...lox-time-v0.1.0-alpha.30) - 2026-12-03
+
+### Added
+
+- *(lox-time)* add js feature for now() on wasm32-unknown-unknown
+- *(lox-time)* convert between Time and hifitime epochs
+
 ## [0.1.0-alpha.29](https://github.com/lox-space/lox/compare/lox-time-v0.1.0-alpha.28...lox-time-v0.1.0-alpha.29) - 2026-11-24
 
 ### Added
