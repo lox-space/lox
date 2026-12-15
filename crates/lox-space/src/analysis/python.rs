@@ -2100,7 +2100,7 @@ impl PyCarrierPlan {
 }
 
 /// An interval in which a link closes, with the throughput it supports.
-#[pyclass(name = "LinkWindow", module = "lox_space", frozen, skip_from_py_object)]
+#[pyclass(name = "LinkWindow", module = "lox_space", frozen)]
 #[derive(Clone, Debug)]
 pub struct PyLinkWindow(pub LinkWindow);
 

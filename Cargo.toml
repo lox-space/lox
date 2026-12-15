@@ -35,35 +35,35 @@ lox-orbits = { path = "crates/lox-orbits", version = "0.1.0-alpha.42" }
 lox-test-utils = { path = "crates/lox-test-utils" }
 lox-time = { path = "crates/lox-time", version = "0.1.0-alpha.29" }
 
-arrayvec = "0.7.8"
-csv = "1.4.0"
-differential-equations = "0.7.0"
-divan = { package = "codspeed-divan-compat", version = "4.3.0" }
-geo = "0.33"
+arrayvec = "0.7"
+csv = "1.4"
+differential-equations = "0.7"
+divan = { package = "codspeed-divan-compat", version = "4.3" }
+geo = "0.34"
 geojson = "1.0"
-hifitime = { version = "4.3.2", default-features = false }
-glam = { version = "0.34.1", default-features = false, features = ["f64"] }
-itertools = "0.15.0"
-jiff = { version = "1.0.1", default-features = false }
-libm = "0.2.16"
-nalgebra = "0.35.0"
-nom = { version = "8.0.0", default-features = false }
-numpy = "0.29.0"
-proptest = "1.12.0"
-pyo3 = "0.29.3"
-quick-xml = { version = "0.42.0", features = ["serde", "serialize"] }
-rayon = "1.12.0"
-rstest = "0.27.0"
+hifitime = { version = "4.3", default-features = false }
+glam = { version = "0.34", default-features = false, features = ["f64"] }
+itertools = "0.16"
+jiff = { version = "1", default-features = false }
+libm = "0.2"
+nalgebra = "0.35"
+nom = { version = "8", default-features = false }
+numpy = "0.30"
+proptest = "1"
+pyo3 = "0.30"
+quick-xml = { version = "0.42", features = ["serde", "serialize"] }
+rayon = "1.12"
+rstest = "0.29"
 # no_std crates (lox-core, lox-time, …) forward `serde?/std` from their own `std` feature.
-serde = { version = "1.0.229", default-features = false, features = ["alloc", "derive", "rc"] }
-serde_json = "1.0.154"
-sgp4 = "2.4.0"
+serde = { version = "1", default-features = false, features = ["alloc", "derive", "rc"] }
+serde_json = "1"
+sgp4 = "2"
 sha2 = "0.11"
 tempfile = "3"
 thiserror = { version = "2", default-features = false }
-time = { version = "0.3.55", default-features = false }
+time = { version = "0.3", default-features = false }
 wasm-bindgen-test = "0.3"
-web-time = "1.1.0"
+web-time = "1.1"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [profile.release]
