@@ -513,7 +513,7 @@ mod tests {
 
     use lox_approx::assert_approx_eq;
     use lox_core::units::literals::AngleLiterals;
-    use lox_time::{TimeDelta, offsets::OffsetProvider};
+    use lox_time::{TimeDelta, offsets::OffsetProvider, time_scales::Tai};
 
     use crate::iers::Iau2000Model;
 
@@ -525,11 +525,11 @@ mod tests {
     impl OffsetProvider for TestRotationProvider {
         type Error = Infallible;
 
-        fn tai_to_ut1(&self, _delta: TimeDelta) -> Result<TimeDelta, Self::Error> {
+        fn tai_to_ut1(&self, _tai: Time<Tai>) -> Result<TimeDelta, Self::Error> {
             Ok(TimeDelta::from_seconds_f64(-33.072073684954375))
         }
 
-        fn ut1_to_tai(&self, _delta: TimeDelta) -> Result<TimeDelta, Self::Error> {
+        fn ut1_to_tai(&self, _ut1: Time<Ut1>) -> Result<TimeDelta, Self::Error> {
             unreachable!()
         }
     }
