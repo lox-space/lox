@@ -1365,10 +1365,16 @@ mod tests {
 
     impl OffsetProvider for FailingUt1Provider {
         type Error = FailingUt1Error;
-        fn tai_to_ut1(&self, _delta: TimeDelta) -> Result<TimeDelta, Self::Error> {
+        fn tai_to_ut1(
+            &self,
+            _tai: Time<lox_time::time_scales::Tai>,
+        ) -> Result<TimeDelta, Self::Error> {
             Err(FailingUt1Error)
         }
-        fn ut1_to_tai(&self, _delta: TimeDelta) -> Result<TimeDelta, Self::Error> {
+        fn ut1_to_tai(
+            &self,
+            _ut1: Time<lox_time::time_scales::Ut1>,
+        ) -> Result<TimeDelta, Self::Error> {
             Err(FailingUt1Error)
         }
     }

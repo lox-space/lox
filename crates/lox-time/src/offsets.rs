@@ -10,7 +10,7 @@ use lox_core::math::float::sin;
 
 use crate::Time;
 use crate::TimeDelta;
-use crate::time_scales::{ContinuousTimeScale, Tai};
+use crate::time_scales::{ContinuousTimeScale, Tai, Ut1};
 use crate::utc::Utc;
 use crate::utc::leap_seconds::{DefaultLeapSecondsProvider, LeapSecondsProvider};
 
@@ -60,10 +60,10 @@ pub trait OffsetProvider {
     /// The error type for fallible offset computations (e.g. UT1).
     type Error: core::error::Error + Send + Sync + 'static;
 
-    /// Returns the TAI→UT1 offset at the given delta.
-    fn tai_to_ut1(&self, delta: TimeDelta) -> Result<TimeDelta, Self::Error>;
-    /// Returns the UT1→TAI offset at the given delta.
-    fn ut1_to_tai(&self, delta: TimeDelta) -> Result<TimeDelta, Self::Error>;
+    /// Returns the TAI→UT1 offset at the given TAI instant.
+    fn tai_to_ut1(&self, tai: Time<Tai>) -> Result<TimeDelta, Self::Error>;
+    /// Returns the UT1→TAI offset at the given UT1 instant.
+    fn ut1_to_tai(&self, ut1: Time<Ut1>) -> Result<TimeDelta, Self::Error>;
 
     /// Returns the constant TAI→TT offset.
     fn tai_to_tt(&self) -> TimeDelta {
@@ -125,16 +125,15 @@ impl LeapSecondsProvider for DefaultOffsetProvider {}
 impl OffsetProvider for DefaultOffsetProvider {
     type Error = Infallible;
 
-    fn tai_to_ut1(&self, delta: TimeDelta) -> Result<TimeDelta, Self::Error> {
+    fn tai_to_ut1(&self, tai: Time<Tai>) -> Result<TimeDelta, Self::Error> {
         // Without EOP data UT1 is approximated by UTC, good to
         // |UT1 - UTC| <= 0.9 s. The contract is the offset *to* the target
         // scale, i.e. UT1 - TAI, so the leap-second count must be negated.
-        let tai = Time::from_delta(Tai, delta);
         Ok(-DefaultLeapSecondsProvider.delta_tai_utc(tai))
     }
 
-    fn ut1_to_tai(&self, delta: TimeDelta) -> Result<TimeDelta, Self::Error> {
-        let utc = Utc::from_delta(delta);
+    fn ut1_to_tai(&self, ut1: Time<Ut1>) -> Result<TimeDelta, Self::Error> {
+        let utc = Utc::from_delta(ut1.to_delta());
         Ok(-DefaultLeapSecondsProvider.delta_utc_tai(utc))
     }
 }

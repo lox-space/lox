@@ -7,6 +7,7 @@ use core::convert::Infallible;
 use lox_core::time::TimeDelta;
 
 use crate::{
+    Time,
     offsets::{Offset, OffsetProvider, TryOffset},
     time_scales::{Gps, Tai, Tcb, Tcg, Tdb, TimeScale, Tt, Ut1},
 };
@@ -217,11 +218,11 @@ where
 
     fn try_offset(
         &self,
-        _origin: Tai,
+        origin: Tai,
         _target: Ut1,
         delta: TimeDelta,
     ) -> Result<TimeDelta, Self::Error> {
-        self.tai_to_ut1(delta)
+        self.tai_to_ut1(Time::from_delta(origin, delta))
     }
 }
 
@@ -233,11 +234,11 @@ where
 
     fn try_offset(
         &self,
-        _origin: Ut1,
+        origin: Ut1,
         _target: Tai,
         delta: TimeDelta,
     ) -> Result<TimeDelta, Self::Error> {
-        self.ut1_to_tai(delta)
+        self.ut1_to_tai(Time::from_delta(origin, delta))
     }
 }
 

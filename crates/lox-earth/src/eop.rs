@@ -14,8 +14,9 @@ use lox_core::units::Angle;
 use lox_frames::iers::{Corrections, polar_motion::PoleCoords};
 use lox_io::spice::lsk::LeapSecondsKernel;
 use lox_time::{
-    TimeDelta,
+    Time, TimeDelta,
     julian_dates::JulianDate,
+    time_scales::{Tai, Ut1},
     utc::{
         Utc, UtcError,
         leap_seconds::{DefaultLeapSecondsProvider, LeapSecondsProvider},
@@ -330,8 +331,8 @@ impl EopProvider {
     }
 
     /// Returns the UT1-TAI offset for the given TAI epoch.
-    pub fn delta_ut1_tai(&self, tai: TimeDelta) -> Result<TimeDelta, EopProviderError> {
-        let seconds = tai.as_seconds_f64();
+    pub fn tai_to_ut1(&self, tai: Time<Tai>) -> Result<TimeDelta, EopProviderError> {
+        let seconds = tai.to_delta().as_seconds_f64();
         let (t0, _) = self.delta_ut1_tai.first();
         let (tn, _) = self.delta_ut1_tai.last();
         let val = self.delta_ut1_tai.interpolate(seconds);
@@ -342,8 +343,8 @@ impl EopProvider {
     }
 
     /// Returns the TAI-UT1 offset for the given UT1 epoch.
-    pub fn delta_tai_ut1(&self, ut1: TimeDelta) -> Result<TimeDelta, EopProviderError> {
-        let seconds = ut1.as_seconds_f64();
+    pub fn ut1_to_tai(&self, ut1: Time<Ut1>) -> Result<TimeDelta, EopProviderError> {
+        let seconds = ut1.to_delta().as_seconds_f64();
         let (t0, _) = self.delta_ut1_tai.first();
         let (tn, _) = self.delta_ut1_tai.last();
         // Use the UT1 offset as an initial guess even though the table is based on TAI

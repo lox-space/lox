@@ -9,7 +9,7 @@ use lox_frames::rotations::RotationProvider;
 use lox_time::Time;
 use lox_time::TimeDelta;
 use lox_time::offsets::{OffsetProvider, TryOffset};
-use lox_time::time_scales::{ContinuousTimeScale, Tai};
+use lox_time::time_scales::{ContinuousTimeScale, Tai, Ut1};
 use lox_time::utc::Utc;
 use lox_time::utc::leap_seconds::{DefaultLeapSecondsProvider, LeapSecondsProvider};
 use lox_time::utc::transformations::ToUtc;
@@ -47,12 +47,12 @@ impl LeapSecondsProvider for EopProvider {
 impl OffsetProvider for EopProvider {
     type Error = EopProviderError;
 
-    fn tai_to_ut1(&self, delta: TimeDelta) -> Result<TimeDelta, Self::Error> {
-        self.delta_ut1_tai(delta)
+    fn tai_to_ut1(&self, tai: Time<Tai>) -> Result<TimeDelta, Self::Error> {
+        self.tai_to_ut1(tai)
     }
 
-    fn ut1_to_tai(&self, delta: TimeDelta) -> Result<TimeDelta, Self::Error> {
-        self.delta_tai_ut1(delta)
+    fn ut1_to_tai(&self, ut1: Time<Ut1>) -> Result<TimeDelta, Self::Error> {
+        self.ut1_to_tai(ut1)
     }
 }
 
@@ -205,15 +205,9 @@ mod tests {
     ) {
         let tai = Time::new(Tai, seconds, Subsecond::default());
         let ut1 = Time::new(Ut1, seconds, Subsecond::default());
-        let actual = provider
-            .delta_ut1_tai(tai.to_delta())
-            .unwrap()
-            .as_seconds_f64();
+        let actual = provider.tai_to_ut1(tai).unwrap().as_seconds_f64();
         assert_approx_eq!(actual, expected, rtol <= 1e-6);
-        let actual = provider
-            .delta_tai_ut1(ut1.to_delta())
-            .unwrap()
-            .as_seconds_f64();
+        let actual = provider.ut1_to_tai(ut1).unwrap().as_seconds_f64();
         assert_approx_eq!(actual, -expected, rtol <= 1e-6);
     }
 
@@ -221,10 +215,10 @@ mod tests {
     #[case(time!(Tai, 1973, 1, 1).unwrap())]
     #[case(time!(Tai, 2100, 1, 1).unwrap())]
     fn test_delta_ut1_tai_extrapolation(#[case] time: Time<Tai>, provider: &EopProvider) {
-        let act = provider.delta_ut1_tai(time.to_delta()).unwrap_err();
+        let act = provider.tai_to_ut1(time).unwrap_err();
         assert!(matches!(act, EopProviderError::ExtrapolatedValue(_)));
         let ut1 = time.with_scale(Ut1);
-        let act = provider.delta_tai_ut1(ut1.to_delta()).unwrap_err();
+        let act = provider.ut1_to_tai(ut1).unwrap_err();
         assert!(matches!(act, EopProviderError::ExtrapolatedValue(_)));
     }
 
